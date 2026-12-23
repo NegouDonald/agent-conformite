@@ -22,7 +22,7 @@
               <button type="submit" class="secondaire">Changer le type</button>
             </form>
           </td>
-          <td>{{ d.nom_fichier }}
+          <td class="nom-fichier">{{ d.nom_fichier }}
             {% for a in avertissements.get(d.id, []) %}<br><span class="avert-doc">⚠ {{ a }}</span>{% endfor %}
             {% if (d.meta or {}).get('champs') %}<br><span class="muted">{{ d.meta['champs']|length }} champ(s) de formulaire</span>{% endif %}
           </td>
@@ -38,7 +38,7 @@
       <input type="file" id="fichier" name="fichier" required>
       <label for="type">Type</label>
       <select id="type" name="type">
-        <option value="">Deviner d'après le nom</option>
+        <option value="">Deviner (nom, puis contenu)</option>
         <option value="registre">Fiche de registre</option>
         <option value="formulaire">Formulaire de collecte</option>
         <option value="politique">Politique de confidentialité</option>

@@ -86,6 +86,8 @@ python -m conformite lot exemples/dossiers -o lot.zip
 
 Dans l'interface : **Nouveau dossier** → déposez les fichiers d'un exemple → **Créer et analyser** → **Commencer la revue**.
 
+**Vidéo de démonstration** : `python scripts/demo_video.py` lance un serveur sur une base temporaire (mode hors ligne, la base de travail n'est pas touchée), rejoue un parcours complet dans Chromium en 1280×720 (dossier « Carte de fidélité Mboa+ », dépôt de sa politique en PDF, analyse, validation de FIN-04, rejet d'INF-03 pour faux positif, validation de PRF-01 par le référent, journal, rapport) et écrit `donnees/demo_video.mp4`. Prérequis : `pip install playwright`, `python -m playwright install chromium`, `ffmpeg`. Options : `--pdf`, `--sortie`, `--port`, `--visible`, `--llm` (moteur du `.env`, appels payants).
+
 **Avec une page web enregistrée** (Ctrl+S, « Page web, HTML uniquement »), choisissez le type au dépôt : le titre d'une page, qui devient le nom du fichier, dit rarement s'il s'agit d'une politique ou d'un formulaire. Sans choix, le type est deviné d'après les mots entiers du nom (`politique`, `confidentialite`, `mentions`, `formulaire`, `inscription`, `registre`…), puis d'après le contenu (titre de politique et vocabulaire de la protection des données, ou champs qui collectent des données personnelles). Un avertissement s'affiche sur le dossier et sur l'analyse quand le type a été deviné d'après le contenu, quand il n'a pas été reconnu, ou quand un « formulaire » ne contient aucun champ de saisie : c'est le cas d'un formulaire affiché par JavaScript, absent du fichier enregistré. Un type faux se corrige sur la page du dossier, bouton **Changer le type**, puis en relançant l'analyse : les analyses déjà faites ne changent pas et gardent leurs citations.
 
 ---
@@ -158,6 +160,7 @@ agent-conformite/
 ├── data/referentiel/           loi_2024_017_articles.json, grille_controle_loi_2024_017.json
 ├── exemples/                   Dossiers fictifs, sources Markdown, verdicts attendus
 ├── scripts/generer_exemples.py Génère les exemples Word et PDF
+├── scripts/demo_video.py      Enregistre une vidéo de démonstration de l'interface (Playwright, MP4)
 ├── tests/                      113 tests pytest (hors ligne, sans clé API)
 ├── docs/                       ARCHITECTURE.md, GUIDE_EQUIPE.md
 ├── Dockerfile, docker-compose.yml, .env.example, Makefile, .github/workflows/tests.yml
