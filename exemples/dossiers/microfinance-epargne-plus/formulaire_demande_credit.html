@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Demande de microcrédit — Épargne Plus</title></head>
+<body>
+<h1>Demande de microcrédit</h1>
+<form method="post" action="/demande">
+  <label for="nom">Nom et prénom</label>
+  <input id="nom" name="nom" type="text" required>
+  <label for="cni">Numéro de CNI</label>
+  <input id="cni" name="cni" type="text" required>
+  <label for="revenus">Revenus mensuels (FCFA)</label>
+  <input id="revenus" name="revenus" type="number" required>
+  <label for="compte">Numéro de compte bancaire</label>
+  <input id="compte" name="compte" type="text" required>
+  <label for="releves">Relevés bancaires des 6 derniers mois</label>
+  <input id="releves" name="releves" type="file" required>
+  <p><input id="cgu" name="cgu" type="checkbox"> <label for="cgu">J'accepte le traitement de mes données pour l'étude de ma demande</label></p>
+  <p>Consultez notre politique de protection des données pour en savoir plus.</p>
+  <button type="submit">Envoyer ma demande</button>
+</form>
+</body>
+</html>

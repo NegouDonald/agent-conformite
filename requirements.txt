@@ -1,0 +1,24 @@
+# Dépendances de l'application (Python 3.11 ou plus)
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+sqlalchemy>=2.0
+pydantic>=2.6
+jinja2>=3.1
+pypdf>=4.0
+python-docx>=1.1
+beautifulsoup4>=4.12
+rapidfuzz>=3.6
+httpx>=0.27
+anthropic>=0.79
+
+# Tests
+pytest>=8
+
+# Optionnel — export PDF du rapport (nécessite Pango, déjà présent dans l'image Docker)
+# weasyprint>=60
+# Optionnel — OCR des documents scannés (nécessite Tesseract avec la langue fra)
+# pytesseract>=0.3
+# pdf2image>=1.17
+# Optionnel — PostgreSQL
+# psycopg[binary]>=3.1

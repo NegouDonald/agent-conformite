@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<h1>Tableau de bord</h1>
+<p class="sous-titre">Un dossier par traitement audité. Chaque case résume une catégorie de contrôles pour la dernière analyse : la couleur indique la situation la plus grave, le chiffre le nombre de points à traiter.</p>
+
+{% if not lignes %}
+<div class="carte">
+  <h3>Aucun dossier pour l'instant</h3>
+  <p>Créez un <a href="/dossiers/nouveau">nouveau dossier</a> ou importez une <a href="/lots">archive de plusieurs dossiers</a>.
+  Des dossiers d'exemple se trouvent dans <code>exemples/dossiers/</code>.</p>
+</div>
+{% else %}
+<div class="carte" style="overflow-x:auto">
+<table class="matrice">
+  <thead>
+    <tr>
+      <th>Dossier</th><th>Score</th><th>À revoir</th>
+      {% for code, nom in grille.categories.items() %}<th title="{{ nom }}">{{ code }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr>
+      <td><a href="/dossiers/{{ l.dossier.id }}">{{ l.dossier.nom }}</a>
+        {% if l.analyse %}<br><a class="muted" href="/analyses/{{ l.analyse.id }}">analyse n° {{ l.analyse.id }}</a>{% endif %}</td>
+      <td>
+        {% if not l.analyse %}<span class="muted">non analysé</span>
+        {% elif l.analyse.statut != 'terminee' %}<span class="muted">{{ l.analyse.statut }} — {{ l.analyse.etape or '' }}</span>
+        {% else %}<strong>{{ l.analyse.score }}</strong><br><span class="muted">{{ LIBELLES_CLASSEMENT.get(l.analyse.classement, '') }}</span>{% endif %}
+      </td>
+      <td>{% if l.a_revoir %}<a href="/analyses/{{ l.analyse.id }}">{{ l.a_revoir }}</a>{% else %}—{% endif %}</td>
+      {% for code in grille.categories %}
+        {% set case = l.cases.get(code) %}
+        {% if case %}<td class="case n-{{ case[0] }}" title="{{ grille.categories[code] }}">{{ case[1] if case[1] else '✓' if case[0] == 'conforme' else '' }}</td>
+        {% else %}<td class="case n-na"></td>{% endif %}
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted">Légende :
+  <span class="badge n-critique">écart critique</span> <span class="badge n-majeure">écart majeur</span>
+  <span class="badge n-verifier">à vérifier</span> <span class="badge n-mineure">écart mineur</span>
+  <span class="badge n-manquant">information manquante</span> <span class="badge n-conforme">conforme</span></p>
+</div>
+{% endif %}
+{% endblock %}

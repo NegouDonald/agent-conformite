@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Commande — Kmer Artisanat</title></head>
+<body>
+<h1>Finaliser votre commande</h1>
+<p>Les champs marqués d'un astérisque (*) sont obligatoires ; les autres sont facultatifs.</p>
+<form method="post" action="/commande">
+  <label for="nom">Nom *</label>
+  <input id="nom" name="nom" type="text" required>
+  <label for="prenom">Prénom *</label>
+  <input id="prenom" name="prenom" type="text" required>
+  <label for="adresse">Adresse de livraison *</label>
+  <input id="adresse" name="adresse" type="text" required>
+  <label for="telephone">Téléphone *</label>
+  <input id="telephone" name="telephone" type="tel" required>
+  <label for="courriel">Adresse e-mail *</label>
+  <input id="courriel" name="courriel" type="email" required>
+  <p><input id="commande" name="commande" type="checkbox" required> <label for="commande">J'accepte que mes données soient utilisées pour traiter ma commande et la livraison *</label></p>
+  <p><input id="lettre" name="lettre" type="checkbox"> <label for="lettre">J'accepte de recevoir la lettre d'information de Kmer Artisanat (facultatif)</label></p>
+  <p>Kmer Artisanat SARL traite vos données personnelles pour gérer votre commande. Vous pouvez refuser de figurer dans notre fichier clients et exercer vos droits à tout moment : voir notre <a href="politique.html">politique de confidentialité</a>.</p>
+  <button type="submit">Valider la commande</button>
+</form>
+</body>
+</html>

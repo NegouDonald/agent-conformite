@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Import par lot{% endblock %}
+{% block contenu %}
+<h1>Import par lot</h1>
+<p class="sous-titre">Analysez plusieurs traitements d'un coup : une archive ZIP, un répertoire par traitement.</p>
+<div class="grille2">
+  <form class="carte" method="post" action="/lots" enctype="multipart/form-data">
+    <label for="archive">Archive ZIP</label>
+    <input type="file" id="archive" name="archive" accept=".zip" required>
+    <div class="actions"><button type="submit">Importer et analyser</button></div>
+  </form>
+  <div class="carte">
+    <h3>Structure attendue</h3>
+<pre>lot.zip
+├── inscriptions-scolaires/
+│   ├── registre.md
+│   ├── formulaire.html
+│   └── politique.pdf
+└── microcredits/
+    ├── registre.docx
+    └── politique_confidentialite.pdf</pre>
+    <p class="muted">Le type de chaque document est deviné d'après son nom. Les analyses tournent en parallèle sur les workers du serveur ; suivez-les sur le tableau de bord.</p>
+  </div>
+</div>
+{% endblock %}

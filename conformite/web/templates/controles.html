@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}Grille de contrôle{% endblock %}
+{% block contenu %}
+<h1>Grille de contrôle — version {{ grille.version }}</h1>
+<p class="sous-titre">{{ grille.controles|length }} contrôles fondés sur la {{ loi.meta.titre }}. Méthode : « règle » = vérification en code, « llm » = jugement du modèle, « mixte » = règle puis modèle.</p>
+{% for code, nom in grille.categories.items() %}
+<h2>{{ code }} — {{ nom }}</h2>
+<table>
+  <thead><tr><th>Id</th><th>Contrôle</th><th>Articles</th><th>Gravité</th><th>Méthode</th><th>Condition</th></tr></thead>
+  <tbody>
+  {% for c in grille.controles if c.categorie == code %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td><strong>{{ c.intitule }}</strong><br><span class="muted">{{ c.question }}</span>
+        {% if c.nature != 'obligation_legale' %}<br><span class="muted">Nature : {{ LIBELLES_NATURE.get(c.nature, c.nature) }}</span>{% endif %}</td>
+      <td>{{ c.articles|join(', ') or '—' }}{% if c.references_bonnes_pratiques %}<br><span class="muted">{{ c.references_bonnes_pratiques|join(', ') }}</span>{% endif %}</td>
+      <td>{{ m.gravite(c.gravite) }}</td>
+      <td>{{ c.methode }}</td>
+      <td class="muted">{{ c.condition or 'toujours' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% endblock %}

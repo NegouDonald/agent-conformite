@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}{{ c.controle_id }} — revue{% endblock %}
+{% block contenu %}
+<p class="muted"><a href="/analyses/{{ c.analyse_id }}">← Analyse n° {{ c.analyse_id }}</a> · {{ c.analyse.dossier.nom }}
+  {% if suivant %} · <a href="/constats/{{ suivant.id }}">constat suivant →</a>{% endif %}</p>
+<h1>{{ c.controle_id }} — {{ ctl.intitule }}</h1>
+<p class="sous-titre">{{ m.verdict(c.verdict, LIBELLES_VERDICT) }} {{ m.gravite(c.gravite) }}
+  {% if c.verdict != 'non_applicable' %}{{ m.statut(c.statut, LIBELLES_STATUT) }}{% endif %}
+  · {{ LIBELLES_SOURCE.get(c.source, c.source) }} · confiance {{ '%.2f'|format(c.confiance) }}
+  · nature : {{ LIBELLES_NATURE.get(ctl.nature, ctl.nature) }}</p>
+
+<div class="carte"><strong>Constat de l'agent :</strong> {{ c.constat }}<br><span class="muted">Question : {{ ctl.question }}</span></div>
+
+<div class="grille3">
+  <div class="carte">
+    <h3>1. Extrait du document</h3>
+    {% if voisins %}
+      <p class="muted">{{ document.type }} · {{ document.nom_fichier }}</p>
+      <div class="extrait">
+      {% for seg in voisins %}
+        <p class="{{ 'cite' if seg.ancre == c.ancre else '' }}"><span class="ancre">[{{ seg.ancre }}]</span>
+          {% if seg.ancre == c.ancre %}{{ m.surligner(seg.texte, c.passage) }}{% else %}{{ seg.texte }}{% endif %}</p>
+      {% endfor %}
+      </div>
+    {% elif c.verdict in ('ecart', 'a_verifier_humain', 'information_manquante') %}
+      <p>Constat d'<strong>absence</strong> : l'information attendue n'a été trouvée dans aucun des documents examinés.</p>
+      <p class="muted">Documents examinés : {{ ctl.documents|join(', ') }}</p>
+    {% else %}<p class="muted">Pas d'extrait associé.</p>{% endif %}
+  </div>
+
+  <div class="carte">
+    <h3>2. Base juridique</h3>
+    {% for a in articles %}
+      <div class="article"><strong>{{ a.ref }}</strong> — {{ a.texte }}</div>
+    {% else %}
+      {% if c.references_bonnes_pratiques %}
+        <p><strong>Bonne pratique</strong> (pas une obligation de la loi 2024/017) :</p>
+        <p class="muted">{{ c.references_bonnes_pratiques|join(', ') }}</p>
+      {% else %}<p class="muted">Aucun article cité.</p>{% endif %}
+    {% endfor %}
+    {% if ctl.sanctions %}<p class="muted">Sanctions encourues : {{ ctl.sanctions|join(' ; ') }}</p>{% endif %}
+    {% if ctl.note %}<p class="muted">Note de la grille : {{ ctl.note }}</p>{% endif %}
+  </div>
+
+  <div class="carte">
+    <h3>3. Décision</h3>
+    {% if c.verdict == 'non_applicable' %}
+      <p class="muted">Contrôle non applicable : aucune décision n'est attendue.</p>
+    {% else %}
+    <form method="post" action="/constats/{{ c.id }}/decision">
+      <label for="correction">Correction proposée (modifiable)</label>
+      <textarea id="correction" name="correction">{{ c.correction_finale or c.correction or '' }}</textarea>
+      <label for="verdict">Verdict (si modifié)</label>
+      <select id="verdict" name="verdict">
+        <option value="">Inchangé</option>
+        {% for v in ['ecart', 'conforme', 'information_manquante', 'non_applicable'] %}<option value="{{ v }}">{{ LIBELLES_VERDICT[v] }}</option>{% endfor %}
+      </select>
+      <label for="gravite">Gravité (si modifiée)</label>
+      <select id="gravite" name="gravite">
+        <option value="">Inchangée</option>
+        {% for g in ['critique', 'majeure', 'mineure'] %}<option value="{{ g }}">{{ g|capitalize }}</option>{% endfor %}
+      </select>
+      <label for="motif">Motif (obligatoire pour modifier ou rejeter)</label>
+      <select id="motif" name="motif">
+        <option value="">—</option>
+        {% for k, v in motifs.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+      <label for="commentaire">Commentaire</label>
+      <input type="text" id="commentaire" name="commentaire">
+      <label><input type="checkbox" name="propager" value="1" style="width:auto"> Appliquer aux constats identiques des autres dossiers</label>
+      <div class="actions">
+        <button type="submit" name="action" value="valider" class="succes">Valider</button>
+        <button type="submit" name="action" value="modifier" class="secondaire">Modifier</button>
+        <button type="submit" name="action" value="rejeter" class="danger">Rejeter</button>
+      </div>
+      {% if c.verdict == 'a_verifier_humain' %}<p class="muted">Point délicat : réservé au référent juridique. « Valider » confirme l'écart, « Rejeter » l'écarte.</p>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grille2">
+  <div class="carte">
+    <h3>Garde-fous</h3>
+    {% for g in c.garde_fous %}
+      <div class="ok-ko">{{ '✔' if g.ok else '✘' }} {{ g.nom }} — <span class="muted">{{ g.detail }}</span></div>
+    {% else %}<p class="muted">Aucun.</p>{% endfor %}
+  </div>
+  <div class="carte">
+    <h3>Historique des décisions</h3>
+    {% for d in c.decisions %}
+      <p>{{ d.horodatage.strftime('%d/%m/%Y %H:%M') }} — <strong>{{ d.action }}</strong> par {{ d.utilisateur.nom }}
+        {% if d.motif %}· motif : {{ d.motif }}{% endif %}{% if d.commentaire %} · « {{ d.commentaire }} »{% endif %}</p>
+    {% else %}<p class="muted">Aucune décision pour l'instant.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

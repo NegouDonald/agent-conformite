@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Agent de conformité{% endblock %} — loi 2024/017</title>
+  <link rel="stylesheet" href="/static/style.css">
+  {% block entete %}{% endblock %}
+</head>
+<body>
+<header class="barre">
+  <nav>
+    <a class="marque" href="/">Agent de conformité · loi 2024/017</a>
+    <a href="/">Tableau de bord</a>
+    <a href="/dossiers/nouveau">Nouveau dossier</a>
+    <a href="/lots">Import par lot</a>
+    <a href="/controles">Grille de contrôle</a>
+    <a href="/docs">API</a>
+  </nav>
+  <form method="post" action="/utilisateur">
+    <span class="mode" title="Moteur d'analyse">{% if mode_llm == 'hors_ligne' %}Mode hors ligne (règles){% else %}LLM : {{ modele_llm }}{% endif %}</span>
+    <select name="utilisateur_id" onchange="this.form.submit()" aria-label="Utilisateur">
+      {% for u in utilisateurs %}<option value="{{ u.id }}" {% if u.id == utilisateur.id %}selected{% endif %}>{{ u.nom }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="retour" value="{{ request.url.path }}">
+  </form>
+</header>
+<main>
+  {% if message %}<div class="message ok">{{ message }}</div>{% endif %}
+  {% if erreur %}<div class="message ko">{{ erreur }}</div>{% endif %}
+  {% block contenu %}{% endblock %}
+</main>
+<footer>Grille {{ grille.version }} · {{ grille.controles|length }} contrôles · L'agent propose, le code vérifie, l'humain décide.</footer>
+</body>
+</html>

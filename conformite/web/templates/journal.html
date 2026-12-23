@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titre %}Journal — {{ dossier.nom }}{% endblock %}
+{% block contenu %}
+<p class="muted"><a href="/dossiers/{{ dossier.id }}">← {{ dossier.nom }}</a></p>
+<h1>Journal d'audit</h1>
+<p class="sous-titre">Chaque événement est chaîné au précédent par son empreinte SHA-256 : toute modification a posteriori est détectée.</p>
+{% if verification.valide %}
+<div class="message ok">Chaîne intègre : {{ verification.nb_entrees }} entrée(s). Empreinte de tête : <span class="ancre">{{ verification.tete }}</span></div>
+{% else %}
+<div class="message ko">Chaîne altérée à partir de l'entrée n° {{ verification.premiere_alteree }}.</div>
+{% endif %}
+<table>
+  <thead><tr><th>N°</th><th>Horodatage (UTC)</th><th>Événement</th><th>Contenu</th><th>Empreinte</th></tr></thead>
+  <tbody>
+  {% for e in entrees|reverse %}
+    <tr>
+      <td>{{ e.id }}</td>
+      <td class="muted">{{ e.horodatage[:19]|replace('T', ' ') }}</td>
+      <td><strong>{{ e.type|replace('_', ' ') }}</strong>{% if e.analyse_id %}<br><span class="muted">analyse {{ e.analyse_id }}</span>{% endif %}</td>
+      <td><details><summary class="muted">voir</summary><pre>{{ e.contenu|tojson(indent=2) }}</pre></details></td>
+      <td class="ancre" title="précédente : {{ e.hash_precedent }}">{{ e.hash[:16] }}…</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

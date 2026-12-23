@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}Analyse {{ analyse.id }}{% endblock %}
+{% block entete %}{% if analyse.statut in ('en_attente', 'en_cours') %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block contenu %}
+<h1>Analyse n° {{ analyse.id }} — {{ analyse.dossier.nom }}</h1>
+<p class="sous-titre"><a href="/dossiers/{{ analyse.dossier_id }}">Dossier</a> · grille {{ analyse.version_grille }} · prompts {{ analyse.version_prompts }} ·
+  moteur {{ analyse.fournisseur }}{% if analyse.modele %} ({{ analyse.modele }}){% endif %}
+  {% if analyse.duree_secondes %} · {{ analyse.duree_secondes }} s{% endif %}</p>
+
+{% if analyse.statut in ('en_attente', 'en_cours') %}
+<div class="carte">
+  <h3>Analyse en cours : {{ analyse.etape or 'en attente' }}</h3>
+  <div class="progression"><div style="width: {{ analyse.progression }}%"></div></div>
+  <p class="muted">La page se met à jour toute seule.</p>
+</div>
+{% elif analyse.statut == 'erreur' %}
+<div class="message ko">L'analyse a échoué : {{ analyse.erreur }}</div>
+{% else %}
+{% if analyse.classement == 'hors_champ' %}
+<div class="message avert"><strong>Documents hors champ.</strong> Aucun des documents fournis ne décrit un traitement de données
+  personnelles (ni vocabulaire de la protection des données, ni formulaire qui en collecte) : aucun contrôle n'a été évalué,
+  aucun score n'est donné. Déposez le registre, le formulaire ou la politique de confidentialité du traitement, puis relancez l'analyse.
+  <form method="post" action="/dossiers/{{ analyse.dossier_id }}/analyses" style="margin-top:8px">
+    <input type="hidden" name="forcer" value="1">
+    <button type="submit" class="secondaire">Analyser quand même</button>
+    <span class="muted">si ces documents décrivent bien un traitement de données personnelles</span>
+  </form>
+</div>
+{% elif (analyse.indicateurs or {}).get('hors_champ_force') %}
+<div class="message avert">Analyse forcée : les documents ne semblaient pas décrire un traitement de données personnelles.
+  Attendez-vous à de nombreuses « informations manquantes ».</div>
+{% endif %}
+{% if analyse.replis_regles %}
+<div class="message avert">Mode dégradé : {{ analyse.replis_regles }} contrôle(s) évalué(s) par les règles au lieu du modèle
+  (modèle indisponible ou réponse inexploitable). Le motif est dans le <a href="/dossiers/{{ analyse.dossier_id }}/journal">journal</a>.</div>
+{% endif %}
+<div class="grille3">
+  <div class="carte">
+    <div class="score">{{ analyse.score if analyse.score is not none else '—' }} <small>/ 100</small></div>
+    <strong>{{ LIBELLES_CLASSEMENT.get(analyse.classement, '') }}</strong>
+    <p class="muted">Score recalculé à chaque décision humaine. Un seul écart critique suffit à classer le traitement « non conforme ».</p>
+  </div>
+  <div class="carte">
+    <h3>Revue humaine</h3>
+    <p><strong>{{ a_revoir|length }}</strong> constat(s) attendent une décision.</p>
+    {% if a_revoir %}<a class="bouton" href="/constats/{{ a_revoir[0].id }}">Commencer la revue</a>{% endif %}
+    <p class="muted">Rapport : <strong>{{ analyse.statut_rapport }}</strong></p>
+    {% if not a_revoir and analyse.statut_rapport != 'valide' %}
+    <form method="post" action="/analyses/{{ analyse.id }}/validation">
+      <button type="submit" class="succes">Valider le rapport final</button>
+      <span class="muted">(référent juridique)</span>
+    </form>
+    {% endif %}
+  </div>
+  <div class="carte">
+    <h3>Rapport de conformité</h3>
+    <div class="actions">
+      <a class="bouton secondaire" href="/analyses/{{ analyse.id }}/rapport" target="_blank">HTML</a>
+      <a class="bouton secondaire" href="/analyses/{{ analyse.id }}/rapport?format=pdf">PDF</a>
+      <a class="bouton secondaire" href="/api/analyses/{{ analyse.id }}/rapport?format=json" target="_blank">JSON</a>
+    </div>
+    <p class="muted"><a href="/dossiers/{{ analyse.dossier_id }}/journal">Journal d'audit et vérification de la chaîne</a></p>
+  </div>
+</div>
+
+<h2>Constats</h2>
+<div class="onglets">
+  {% for cle, nom in [('a_revoir', 'À revoir'), ('ecarts', 'Écarts'), ('decides', 'Décidés'), ('conformes', 'Conformes'), ('non_applicables', 'Non applicables'), ('tous', 'Tous')] %}
+  <a href="?filtre={{ cle }}" class="{{ 'actif' if filtre == cle else '' }}">{{ nom }} ({{ compte[cle] }})</a>
+  {% endfor %}
+</div>
+<table>
+  <thead><tr><th>Contrôle</th><th>Verdict</th><th>Gravité</th><th>Constat</th><th>Source</th><th>Revue</th></tr></thead>
+  <tbody>
+  {% for c in constats %}
+    <tr>
+      <td><a href="/constats/{{ c.id }}">{{ c.controle_id }}</a><br><span class="muted">{{ grille.controle(c.controle_id).intitule }}</span></td>
+      <td>{{ m.verdict(c.verdict, LIBELLES_VERDICT) }}{% if not c.citation_verifiee %}<br><span class="muted">citation non vérifiée</span>{% endif %}</td>
+      <td>{{ m.gravite(c.gravite) }}</td>
+      <td>{{ c.constat }}{% if c.ancre %}<br><span class="ancre">{{ c.ancre }}</span>{% endif %}</td>
+      <td class="muted">{{ LIBELLES_SOURCE.get(c.source, c.source) }}<br>confiance {{ '%.2f'|format(c.confiance) }}</td>
+      <td>{% if c.verdict != 'non_applicable' %}{{ m.statut(c.statut, LIBELLES_STATUT) }}{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Aucun constat dans cette vue.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<details class="carte" style="margin-top:16px">
+  <summary>Fiche consolidée et indicateurs extraits</summary>
+  <h3 style="margin-top:12px">Indicateurs</h3>
+  <pre>{{ analyse.indicateurs|tojson(indent=2) }}</pre>
+  <h3>Fiche</h3>
+  <pre>{{ analyse.fiche|tojson(indent=2) }}</pre>
+</details>
+{% endif %}
+{% endblock %}

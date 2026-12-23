@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport de conformité — {{ dossier.nom }}</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 9pt; color: #666; } }
+  body { font: 11pt/1.45 "DejaVu Sans", Arial, sans-serif; color: #1d2330; max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 14pt; margin: 22px 0 8px; border-bottom: 2px solid #1d2330; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; margin: 0 0 4px; }
+  .muted { color: #5b6473; font-size: 9.5pt; }
+  .filigrane { border: 2px solid #b42318; color: #b42318; padding: 6px 10px; font-weight: 700; margin: 10px 0; }
+  .valide { border: 2px solid #127a3e; color: #127a3e; padding: 6px 10px; font-weight: 700; margin: 10px 0; }
+  .synthese { display: flex; gap: 24px; align-items: center; margin: 12px 0; }
+  .score { font-size: 30pt; font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th, td { border-bottom: 1px solid #dde1e7; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: #f3f4f6; }
+  .ecart { border: 1px solid #dde1e7; border-left: 4px solid #c4590a; padding: 8px 10px; margin: 0 0 10px; }
+  .ecart h3 { break-after: avoid; }
+  h2 { break-after: avoid; }
+  .ecart.critique { border-left-color: #b42318; }
+  .ecart.mineure { border-left-color: #a38b00; }
+  .citation { font-family: Georgia, serif; background: #fff8db; padding: 4px 8px; margin: 6px 0; }
+  .article { font-size: 9.5pt; border-left: 2px solid #1f5fbf; padding-left: 8px; margin: 4px 0; }
+  .correction { background: #e8f1fd; padding: 4px 8px; margin: 6px 0; }
+  .empreinte { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Rapport de conformité</h1>
+<div class="muted">Loi n° 2024/017 du 23 décembre 2024 relative à la protection des données à caractère personnel au Cameroun</div>
+
+{% if est_brouillon %}
+<div class="filigrane">BROUILLON — ce rapport n'a pas été validé par un référent juridique{% if attente %} ; {{ attente|length }} constat(s) attendent une décision{% endif %}.</div>
+{% else %}
+<div class="valide">Rapport validé par un référent juridique.</div>
+{% endif %}
+
+<table>
+  <tr><th>Traitement</th><td>{{ dossier.nom }}</td><th>Organisation</th><td>{{ dossier.organisation or '—' }}</td></tr>
+  <tr><th>Analyse</th><td>n° {{ analyse.id }} — {{ analyse.fournisseur }}{% if analyse.modele %} ({{ analyse.modele }}){% endif %}{% if analyse.replis_regles %}<br><strong>Mode dégradé : {{ analyse.replis_regles }} contrôle(s) évalué(s) par les règles, le modèle n'ayant pas répondu.</strong>{% endif %}</td>
+      <th>Versions</th><td>grille {{ analyse.version_grille }}, prompts {{ analyse.version_prompts }}</td></tr>
+  <tr><th>Généré le</th><td>{{ genere_le }}</td><th>Documents</th><td>{{ documents|length }}</td></tr>
+</table>
+
+{% if score.classement == 'hors_champ' %}
+<div class="filigrane">HORS CHAMP — les documents fournis ne décrivent pas un traitement de données personnelles : aucun contrôle n'a été évalué.</div>
+{% elif (analyse.indicateurs or {}).get('hors_champ_force') %}
+<p><strong>Analyse forcée</strong> par un utilisateur : les documents ne semblaient pas décrire un traitement de données personnelles.</p>
+{% endif %}
+
+<h2>Synthèse</h2>
+<div class="synthese">
+  <div class="score" style="white-space:nowrap">{{ score.valeur if score.valeur is not none else '—' }} <span style="font-size:12pt;font-weight:400">/ 100</span></div>
+  <div><strong>{{ classement }}</strong>{% if est_brouillon %} <span class="muted">(provisoire)</span>{% endif %}<br>
+    <span class="muted">{{ ecarts|length }} écart(s) validé(s) · {{ attente|length }} proposé(s) en attente de revue ·
+    {{ score.ecarts_critiques }} écart(s) critique(s) pris en compte · {{ conformes|length }} contrôle(s) conforme(s) ·
+    {{ non_applicables|length }} non applicable(s)</span></div>
+</div>
+<p class="muted">Score = 100 × (1 − poids des écarts / poids des contrôles applicables) ; critique = 10, majeure = 5, mineure = 2 ; une information manquante compte pour moitié. Un écart critique suffit à classer le traitement « non conforme ».</p>
+
+{% macro carte(e, propose=False) %}
+<div class="ecart {{ e.gravite }}">
+  <h3>{{ e.controle_id }} — {{ e.intitule }} <span class="muted">({{ e.gravite }}{% if e.verdict == 'information_manquante' %}, information manquante{% elif e.verdict == 'a_verifier_humain' %}, point à trancher par le référent{% endif %}{% if propose %}, proposé par l'agent{% endif %})</span></h3>
+  <div>{{ e.constat }}</div>
+  {% if e.passage %}<div class="citation">« {{ e.passage }} » <span class="muted">— {{ e.document }}, {{ e.ancre }}</span></div>
+  {% else %}<div class="muted">Constat d'absence dans les documents fournis.</div>{% endif %}
+  {% for a in e.articles %}<div class="article"><strong>{{ a.ref }}</strong> — {{ a.extrait }}</div>{% endfor %}
+  {% if e.references_bonnes_pratiques %}<div class="muted">Bonne pratique (non exigée par la loi 2024/017) : {{ e.references_bonnes_pratiques|join(', ') }}</div>{% endif %}
+  {% if e.correction %}<div class="correction"><strong>Correction :</strong> {{ e.correction }}</div>{% endif %}
+  {% if e.sanctions %}<div class="muted">Sanctions encourues : {{ e.sanctions|join(' ; ') }}</div>{% endif %}
+  {% if e.decision %}<div class="muted">Décision : {{ e.decision.action }} par {{ e.decision.utilisateur.nom }}, le {{ e.decision.horodatage.strftime('%d/%m/%Y') }}{% if e.decision.commentaire %} — « {{ e.decision.commentaire }} »{% endif %}</div>{% endif %}
+</div>
+{% endmacro %}
+
+<h2>Écarts validés et corrections</h2>
+{% for e in ecarts %}{{ carte(e) }}{% else %}<p>Aucun écart validé{% if attente %} pour l'instant : voir les écarts proposés ci-dessous{% endif %}.</p>{% endfor %}
+
+{% if attente %}
+<h2>Écarts proposés, en attente de revue humaine</h2>
+<p class="muted">Ces constats n'ont pas encore été validés. Ils figurent ici pour que le brouillon soit complet.</p>
+{% for e in attente %}{{ carte(e, True) }}{% endfor %}
+{% endif %}
+
+<h2>Contrôles conformes</h2>
+<table>
+  <tr><th>Contrôle</th><th>Constat</th></tr>
+  {% for e in conformes %}<tr><td>{{ e.controle_id }} — {{ e.intitule }}</td><td>{{ e.constat }}</td></tr>{% endfor %}
+</table>
+
+<h2>Contrôles non applicables</h2>
+{% if score.classement == 'hors_champ' %}
+<p>Les {{ non_applicables|length }} contrôles de la grille sont sans objet : {{ non_applicables[0].constat if non_applicables else '' }}</p>
+{% else %}
+<table>
+  <tr><th>Contrôle</th><th>Raison</th></tr>
+  {% for e in non_applicables %}<tr><td>{{ e.controle_id }} — {{ e.intitule }}</td><td>{{ e.constat }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Traçabilité</h2>
+<table>
+  <tr><th>Document</th><th>Type</th><th>Empreinte SHA-256</th></tr>
+  {% for d in documents %}<tr><td>{{ d.nom_fichier }}</td><td>{{ d.type }}</td><td class="empreinte">{{ d.sha256 }}</td></tr>{% endfor %}
+</table>
+<p>Empreinte de tête du journal d'audit : <span class="empreinte">{{ tete_journal }}</span><br>
+<span class="muted">Chaîne du journal : {{ 'intègre' if chaine.valide else 'ALTÉRÉE' }} ({{ chaine.nb_entrees }} entrées). Toute modification d'un événement change cette empreinte.</span></p>
+<p class="muted">Ce rapport est une aide à l'analyse produite par un agent automatique et validée par un humain. Il ne constitue pas un avis juridique.</p>
+</body>
+</html>

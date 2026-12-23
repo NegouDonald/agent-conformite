@@ -1,0 +1,17 @@
+{% macro verdict(v, libelles) -%}
+<span class="badge v-{{ v }}">{{ libelles.get(v, v) }}</span>
+{%- endmacro %}
+
+{% macro gravite(g) -%}
+<span class="badge g-{{ g }}">{{ g|capitalize }}</span>
+{%- endmacro %}
+
+{% macro statut(s, libelles) -%}
+<span class="badge s-{{ s }}">{{ libelles.get(s, s) }}</span>
+{%- endmacro %}
+
+{% macro surligner(texte, passage) -%}
+{%- if passage and passage in texte -%}
+{{ texte.split(passage, 1)[0] }}<mark>{{ passage }}</mark>{{ texte.split(passage, 1)[1] }}
+{%- else -%}{{ texte }}{%- endif -%}
+{%- endmacro %}

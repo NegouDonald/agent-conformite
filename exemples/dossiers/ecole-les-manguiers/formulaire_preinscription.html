@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Pré-inscription — Complexe scolaire Les Manguiers</title></head>
+<body>
+<h1>Fiche de pré-inscription 2026-2027</h1>
+<p>Les champs marqués d'un astérisque (*) sont obligatoires.</p>
+<form action="/inscription" method="post">
+  <fieldset>
+    <legend>L'élève</legend>
+    <label for="nom">Nom de l'élève *</label>
+    <input id="nom" name="nom" type="text" required>
+    <label for="prenom">Prénom de l'élève *</label>
+    <input id="prenom" name="prenom" type="text" required>
+    <label for="naissance">Date de naissance *</label>
+    <input id="naissance" name="naissance" type="date" required>
+    <label for="region">Région d'origine *</label>
+    <select id="region" name="region" required>
+      <option>Centre</option><option>Littoral</option><option>Ouest</option><option>Nord-Ouest</option>
+    </select>
+    <label for="religion">Religion</label>
+    <input id="religion" name="religion" type="text">
+    <label for="classe">Classe demandée *</label>
+    <input id="classe" name="classe" type="text" required>
+  </fieldset>
+  <fieldset>
+    <legend>Le parent ou tuteur</legend>
+    <label for="parent">Nom du parent ou tuteur *</label>
+    <input id="parent" name="parent" type="text" required>
+    <label for="telephone">Téléphone *</label>
+    <input id="telephone" name="telephone" type="tel" required>
+    <label for="courriel">Adresse e-mail</label>
+    <input id="courriel" name="courriel" type="email">
+  </fieldset>
+  <ul>
+    <li><input id="offres" name="offres" type="checkbox" checked> <label for="offres">J'accepte de recevoir la lettre d'information et les offres de nos partenaires</label></li>
+  </ul>
+  <p>Vos données personnelles sont traitées conformément à notre <a href="politique.html">politique de confidentialité</a>.</p>
+  <button type="submit">Envoyer</button>
+</form>
+</body>
+</html>

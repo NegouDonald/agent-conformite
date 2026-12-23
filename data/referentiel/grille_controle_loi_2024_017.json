@@ -1,0 +1,1261 @@
+{
+  "meta": {
+    "nom": "Grille de contrôle de conformité — Loi camerounaise n° 2024/017",
+    "version": "0.1.0",
+    "date": "2026-12-20",
+    "source_juridique": "Loi n° 2024/017 du 23 décembre 2024 relative à la protection des données à caractère personnel au Cameroun",
+    "fichier_texte_loi": "loi_2024_017_articles.json",
+    "usage": "L'agent extrait d'abord les informations du traitement (voir schema_extraction), puis applique chaque contrôle dont la condition est remplie. Chaque constat cite au moins un article de la loi et l'extrait exact du document analysé. Un humain valide, modifie ou rejette chaque constat.",
+    "avertissements": [
+      "Outil d'aide à l'analyse : il ne remplace pas l'avis d'un juriste.",
+      "Les contrôles de nature « bonne_pratique » sont des recommandations. L'agent ne doit jamais les présenter comme des obligations de la loi 2024/017. Leurs références (RGPD) vont dans le champ references_bonnes_pratiques, jamais dans le champ articles.",
+      "Plusieurs points dépendent de textes d'application (art. 13 al. 2, 19 al. 3, 25 al. 1, 28, 32 al. 3, 33 al. 2, 35, 47, 53 al. 2). Les contrôles concernés sont marqués textes_application_attendus et devront être mis à jour quand ces textes et le référentiel de l'Autorité seront publiés.",
+      "Le délai de mise en conformité de 18 mois (art. 73) a expiré le 23 juin 2026 : la loi s'applique pleinement."
+    ]
+  },
+
+  "documents": {
+    "registre": "Fiche du registre des activités de traitement (art. 29)",
+    "formulaire": "Formulaire de collecte (papier ou en ligne)",
+    "politique": "Politique de confidentialité ou mention d'information",
+    "annexes": "Autres pièces éventuellement fournies : contrat de sous-traitance, autorisation de l'Autorité, évaluation d'impact"
+  },
+
+  "verdicts": {
+    "conforme": "Le document satisfait le critère, preuve à l'appui.",
+    "ecart": "Le document contredit la loi ou omet une mention obligatoire.",
+    "information_manquante": "Les documents fournis ne permettent pas de conclure.",
+    "non_applicable": "La condition du contrôle n'est pas remplie.",
+    "a_verifier_humain": "Point juridiquement délicat : l'agent signale, l'humain tranche."
+  },
+
+  "gravites": {
+    "critique": { "poids": 10, "definition": "Traitement interdit, sans base légale ou passible de sanction pénale." },
+    "majeure":  { "poids": 5,  "definition": "Obligation légale non respectée ou mention obligatoire absente." },
+    "mineure":  { "poids": 2,  "definition": "Imprécision ou bonne pratique non suivie." }
+  },
+
+  "methodes": {
+    "regle": "Vérification déterministe en code (présence d'un champ, mot-clé, case pré-cochée).",
+    "llm": "Jugement du modèle sur le sens du texte.",
+    "mixte": "Pré-filtre par règle, puis jugement du modèle."
+  },
+
+  "score": {
+    "formule": "100 × (1 − somme des poids des écarts / somme des poids des contrôles applicables)",
+    "regles": [
+      "Les contrôles non_applicable sont exclus du calcul.",
+      "Un verdict information_manquante compte pour la moitié du poids d'un écart.",
+      "Un verdict a_verifier_humain n'entre dans le score qu'après décision humaine.",
+      "Un seul écart critique suffit à classer le traitement « non conforme », quel que soit le score."
+    ]
+  },
+
+  "schema_extraction": {
+    "consigne": "Pour chaque champ, renvoyer la valeur ET l'extrait exact du document qui la justifie (document, section ou page). Si l'information est absente, renvoyer null avec la mention « non trouvé ». Ne rien inventer.",
+    "champs": {
+      "responsable": "Identité et coordonnées du responsable du traitement",
+      "sous_traitants": "Prestataires qui traitent les données pour le compte du responsable (hébergeur, CRM, emailing, paie…)",
+      "responsables_conjoints": "Autres organismes qui déterminent conjointement finalités et moyens",
+      "finalites": "Liste des finalités du traitement",
+      "base_legale_par_finalite": "Base légale invoquée pour chaque finalité",
+      "personnes_concernees": "Catégories de personnes ; indiquer si des mineurs (moins de 18 ans) sont concernés",
+      "donnees_collectees": "Liste des données ou champs collectés, avec leur caractère obligatoire ou facultatif",
+      "donnees_sensibles": "Données relevant de la définition de l'art. 5 (voir SEN-01)",
+      "modalites_consentement": "Mode de recueil (case à cocher, pré-cochée ou non, granularité par finalité, moment), preuve, modalités de retrait",
+      "destinataires": "Destinataires et catégories de destinataires",
+      "transferts_hors_cameroun": "Pays, organisme ou outil (y compris hébergement cloud et services en ligne étrangers), garanties invoquées",
+      "duree_conservation": "Durée par catégorie de données, et sort des données à l'échéance",
+      "numero_autorisation": "Numéro de l'autorisation de l'Autorité ou documents attestant de garanties appropriées",
+      "mesures_securite": "Mesures techniques et organisationnelles décrites",
+      "droits_mentionnes": "Droits des personnes cités dans l'information",
+      "canal_exercice_droits": "Adresse, e-mail ou procédure pour exercer ses droits",
+      "profilage_decision_automatisee": "Profilage, scoring, segmentation ou décision prise sans intervention humaine",
+      "interconnexion": "Croisement avec d'autres fichiers",
+      "procedure_violation": "Procédure en cas de violation de données",
+      "evaluation_risque_impact": "Évaluation du risque ou évaluation d'impact mentionnée"
+    }
+  },
+
+  "format_constat": {
+    "controle_id": "ex. FIN-01",
+    "verdict": "un des verdicts",
+    "gravite": "reprise du contrôle, ajustable par l'humain",
+    "constat": "Description courte de l'écart",
+    "extrait_document": { "document": "registre | formulaire | politique | annexes", "passage": "citation exacte", "localisation": "section, page ou numéro de champ" },
+    "articles_cites": ["Art. 11"],
+    "references_bonnes_pratiques": [],
+    "correction_proposee": "Texte de correction prêt à l'emploi",
+    "confiance": "0 à 1",
+    "validation": { "statut": "en_attente | valide | modifie | rejete", "validateur": null, "date": null, "commentaire": null },
+    "trace": { "version_grille": "0.1.0", "version_modele": null, "version_prompt": null, "horodatage": null }
+  },
+
+  "categories": {
+    "CHP": "Champ d'application",
+    "FRM": "Formalités préalables",
+    "FIN": "Finalité",
+    "BAS": "Base légale et consentement",
+    "MIN": "Minimisation et qualité des données",
+    "SEN": "Données sensibles",
+    "CON": "Durée de conservation",
+    "INF": "Information des personnes",
+    "DRT": "Exercice des droits",
+    "PRF": "Profilage et décisions automatisées",
+    "DST": "Destinataires, sous-traitants, responsables conjoints",
+    "TRF": "Transferts hors du Cameroun",
+    "SEC": "Sécurité et confidentialité",
+    "INT": "Interconnexion de fichiers",
+    "REG": "Registre des activités de traitement"
+  },
+
+  "controles": [
+    {
+      "id": "CHP-01",
+      "categorie": "CHP",
+      "intitule": "Applicabilité de la loi",
+      "question": "Le traitement entre-t-il dans le champ de la loi, ou relève-t-il d'une exclusion ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 2", "Art. 3"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Exclusion invoquée sans justification (ex. « usage interne » présenté à tort comme usage personnel ou domestique)",
+        "Exclusion pour fins de recherche, statistique ou journalisme alors que les données servent aussi à d'autres fins"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Retirer la mention d'exclusion et appliquer l'ensemble de la grille.",
+      "note": "Verdict non_applicable pour toute la grille uniquement si une exclusion de l'art. 3 est clairement établie et validée par l'humain."
+    },
+    {
+      "id": "CHP-02",
+      "categorie": "CHP",
+      "intitule": "Régime sectoriel spécifique",
+      "question": "Le traitement relève-t-il de la sécurité, de la défense, de la santé, de la justice ou de l'état civil ?",
+      "nature": "point_de_vigilance",
+      "articles": ["Art. 4", "Art. 72"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Traitement dans l'un de ces domaines : signaler que des textes spécifiques peuvent s'ajouter à la loi"
+      ],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Identifier le texte sectoriel applicable et le citer dans le registre.",
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+
+    {
+      "id": "FRM-01",
+      "categorie": "FRM",
+      "intitule": "Autorisation préalable de l'Autorité",
+      "question": "Le traitement dispose-t-il d'une autorisation de l'Autorité de protection des données, et son numéro figure-t-il au registre ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 19 al. 1", "Art. 29 al. 2", "Art. 49"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucun numéro d'autorisation ni document attestant de garanties appropriées dans le registre",
+        "Mention « demande en cours » : à signaler pour vérification"
+      ],
+      "gravite": "critique",
+      "methode": "regle",
+      "correction_type": "Déposer une demande d'autorisation auprès de l'Autorité de protection des données à caractère personnel, puis reporter le numéro obtenu dans le registre.",
+      "sanctions": ["Art. 55 : pénalité de 5 à 50 millions FCFA", "Art. 54 : mise en demeure, suspension ou interdiction"],
+      "textes_application_attendus": true
+    },
+    {
+      "id": "FRM-02",
+      "categorie": "FRM",
+      "intitule": "Évaluation d'impact pour les traitements à risque élevé",
+      "question": "Si le traitement présente un risque élevé, une évaluation d'impact a-t-elle été réalisée avant sa mise en œuvre ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 33 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": "Présence d'au moins un indicateur de risque élevé : données sensibles, mineurs, profilage ou décision automatisée, surveillance ou géolocalisation, interconnexion, grand volume de personnes, transfert hors du Cameroun",
+      "criteres_ecart": [
+        "Indicateur de risque élevé présent sans mention d'une évaluation d'impact"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Réaliser une évaluation d'impact sur la protection des données avant toute mise en œuvre, et la joindre au dossier.",
+      "note": "La loi ne liste pas les critères de risque élevé (renvoi à un texte réglementaire, art. 33 al. 2). La liste d'indicateurs ci-dessus est une bonne pratique.",
+      "textes_application_attendus": true
+    },
+    {
+      "id": "FRM-03",
+      "categorie": "FRM",
+      "intitule": "Évaluation du risque",
+      "question": "Le responsable a-t-il évalué le risque présenté par le traitement ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 25 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune mention d'une analyse ou évaluation des risques"
+      ],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Documenter une évaluation des risques (menaces, impacts pour les personnes, mesures retenues) et la référencer dans le registre.",
+      "textes_application_attendus": true
+    },
+    {
+      "id": "FRM-04",
+      "categorie": "FRM",
+      "intitule": "Certification",
+      "question": "Le responsable ou le sous-traitant dispose-t-il de la certification prévue par la loi ?",
+      "nature": "point_de_vigilance",
+      "articles": ["Art. 34", "Art. 59"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune certification mentionnée"
+      ],
+      "gravite": "mineure",
+      "methode": "regle",
+      "correction_type": "Vérifier si le mécanisme de certification de l'Autorité est opérationnel et, le cas échéant, engager la démarche.",
+      "sanctions": ["Art. 59 : amende de 5 à 15 millions FCFA"],
+      "note": "L'art. 59 sanctionne le fait d'opérer sans certification, mais le mécanisme dépend de l'Autorité (art. 34). À trancher par l'humain selon l'état de mise en place.",
+      "verdict_par_defaut": "a_verifier_humain",
+      "textes_application_attendus": true
+    },
+
+    {
+      "id": "FIN-01",
+      "categorie": "FIN",
+      "intitule": "Finalité déterminée et explicite",
+      "question": "Chaque finalité est-elle précise, explicite et compréhensible ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 11", "Art. 29 al. 2"],
+      "documents": ["registre", "politique", "formulaire"],
+      "condition": null,
+      "criteres_ecart": [
+        "Finalité absente",
+        "Finalité vague : « améliorer nos services », « usage interne », « à toutes fins utiles », « fins commerciales » sans détail",
+        "Liste ouverte : « notamment », « etc. », « toute autre finalité »"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Remplacer par une finalité par objectif, formulée concrètement. Ex. : « Gestion des inscriptions aux cours et émission des factures »."
+    },
+    {
+      "id": "FIN-02",
+      "categorie": "FIN",
+      "intitule": "Finalité légitime et licite",
+      "question": "La finalité est-elle légitime, licite et respectueuse de la dignité et des libertés ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 10", "Art. 11", "Art. 51", "Art. 52"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Finalité frauduleuse ou déloyale",
+        "Finalité contraire à l'ordre public, aux bonnes mœurs ou portant atteinte à la dignité",
+        "Traitement dont la suppression a été ordonnée par l'Autorité"
+      ],
+      "gravite": "critique",
+      "methode": "llm",
+      "correction_type": "Abandonner la finalité concernée et supprimer les données collectées pour elle.",
+      "sanctions": ["Art. 63 : 2 à 5 ans d'emprisonnement pour collecte frauduleuse, déloyale ou illicite"],
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+    {
+      "id": "FIN-03",
+      "categorie": "FIN",
+      "intitule": "Cohérence des finalités entre les documents",
+      "question": "Les finalités sont-elles identiques dans le registre, la politique et le formulaire ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 11", "Art. 14", "Art. 21"],
+      "documents": ["registre", "politique", "formulaire"],
+      "condition": "Au moins deux documents fournis",
+      "criteres_ecart": [
+        "Finalité annoncée aux personnes mais absente du registre, ou l'inverse",
+        "Formulaire qui collecte des données pour une finalité non annoncée"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Aligner les trois documents sur une liste unique de finalités, tenue dans le registre."
+    },
+    {
+      "id": "FIN-04",
+      "categorie": "FIN",
+      "intitule": "Réutilisation compatible avec la finalité initiale",
+      "question": "Une utilisation ultérieure des données est-elle prévue, et est-elle compatible avec la finalité de collecte ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 11"],
+      "documents": ["politique", "registre"],
+      "condition": null,
+      "criteres_ecart": [
+        "Revente ou partage avec des partenaires sans lien avec la finalité initiale",
+        "Utilisation pour la prospection de données collectées pour un autre service",
+        "Entraînement de modèles d'IA ou analyses sans rapport avec la collecte"
+      ],
+      "gravite": "critique",
+      "methode": "llm",
+      "correction_type": "Supprimer la réutilisation, ou la traiter comme un nouveau traitement avec sa propre finalité, base légale et information.",
+      "sanctions": ["Art. 67 : 6 mois à 2 ans d'emprisonnement et 500 000 à 5 millions FCFA"]
+    },
+
+    {
+      "id": "BAS-01",
+      "categorie": "BAS",
+      "intitule": "Base légale identifiée",
+      "question": "Chaque finalité repose-t-elle sur le consentement ou sur l'une des trois exceptions de l'art. 9 al. 2 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 9 al. 1", "Art. 9 al. 2", "Art. 50"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune base légale indiquée pour une finalité"
+      ],
+      "gravite": "critique",
+      "methode": "regle",
+      "correction_type": "Indiquer pour chaque finalité : consentement préalable, ou obligation légale (citer le texte), ou mission d'intérêt public, ou préservation de la santé."
+    },
+    {
+      "id": "BAS-02",
+      "categorie": "BAS",
+      "intitule": "Base légale admise par la loi camerounaise",
+      "question": "La base légale invoquée fait-elle partie de celles prévues par l'art. 9 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 9 al. 2", "Art. 50"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "« Intérêt légitime » invoqué",
+        "« Exécution d'un contrat » ou « mesures précontractuelles » invoquées"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Remplacer la base invoquée par le consentement préalable, ou par une obligation légale précise si elle existe.",
+      "note": "Ces bases existent dans le RGPD mais pas dans l'art. 9. Cas fréquent dans les politiques copiées de modèles européens. Lecture stricte du texte, à confirmer par un juriste.",
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+    {
+      "id": "BAS-03",
+      "categorie": "BAS",
+      "intitule": "Exception au consentement correctement justifiée",
+      "question": "Si une exception de l'art. 9 al. 2 est invoquée, est-elle étayée ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 9 al. 2"],
+      "documents": ["registre", "politique"],
+      "condition": "Une exception au consentement est invoquée",
+      "criteres_ecart": [
+        "« Obligation légale » sans référence au texte qui l'impose",
+        "« Mission d'intérêt public » invoquée par un organisme privé sans mandat public",
+        "« Santé » invoquée hors d'une situation de préservation de la santé de la personne ou d'un tiers"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Citer le texte précis (loi, décret, arrêté) qui fonde l'exception, ou revenir au consentement."
+    },
+    {
+      "id": "BAS-04",
+      "categorie": "BAS",
+      "intitule": "Qualité du consentement",
+      "question": "Le consentement est-il préalable, libre, éclairé, spécifique et univoque ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 9 al. 1", "Art. 5"],
+      "documents": ["formulaire", "politique"],
+      "condition": "Le consentement est la base légale d'au moins une finalité",
+      "criteres_ecart": [
+        "Case pré-cochée, ou consentement déduit d'une action (« en continuant, vous acceptez »)",
+        "Un seul consentement pour plusieurs finalités (non spécifique)",
+        "Consentement noyé dans des conditions générales",
+        "Accès au service conditionné à un consentement non nécessaire à ce service (non libre)",
+        "Consentement recueilli après la collecte (non préalable)"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Une case à cocher non pré-cochée par finalité, placée avant l'envoi, avec un texte court qui renvoie à la politique.",
+      "note": "La définition du consentement figure à l'art. 5 : volonté expresse, non équivoque, non contrainte, libre et éclairée."
+    },
+    {
+      "id": "BAS-05",
+      "categorie": "BAS",
+      "intitule": "Retrait et preuve du consentement",
+      "question": "La personne peut-elle retirer son consentement simplement, et le recueil est-il traçable ?",
+      "nature": "bonne_pratique",
+      "articles": [],
+      "articles_connexes": ["Art. 38 al. 1"],
+      "references_bonnes_pratiques": ["RGPD art. 7 §1 et §3"],
+      "documents": ["politique", "formulaire"],
+      "condition": "Le consentement est la base légale d'au moins une finalité",
+      "criteres_ecart": [
+        "Aucune modalité de retrait indiquée",
+        "Aucune conservation de la preuve du consentement (date, version du texte accepté)"
+      ],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Indiquer comment retirer son consentement (lien, e-mail) et conserver la date et la version du texte accepté.",
+      "note": "L'art. 38 al. 1 fait du retrait du consentement un motif d'effacement, ce qui suppose que le retrait soit possible."
+    },
+    {
+      "id": "BAS-06",
+      "categorie": "BAS",
+      "intitule": "Consentement parental pour les mineurs",
+      "question": "Si des mineurs de moins de 18 ans sont concernés, le consentement des parents ou du représentant légal est-il recueilli ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 9 al. 3", "Art. 40 al. 3"],
+      "documents": ["formulaire", "politique", "registre"],
+      "condition": "Des personnes de moins de 18 ans sont concernées",
+      "criteres_ecart": [
+        "Aucun recueil du consentement parental",
+        "Aucune vérification de l'âge"
+      ],
+      "gravite": "critique",
+      "methode": "mixte",
+      "correction_type": "Ajouter une vérification de l'âge et un recueil du consentement du père, de la mère ou du représentant légal pour les moins de 18 ans."
+    },
+    {
+      "id": "BAS-07",
+      "categorie": "BAS",
+      "intitule": "Consentement pour la prospection et la cession à des tiers",
+      "question": "Les données servent-elles à la prospection directe ou sont-elles transmises à des tiers à cette fin, et un consentement préalable spécifique est-il recueilli ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 41 al. 1", "Art. 41 al. 2"],
+      "documents": ["formulaire", "politique"],
+      "condition": "Prospection directe (commerciale, politique ou caritative) ou communication à des tiers pour leur prospection",
+      "criteres_ecart": [
+        "Communication à des partenaires à des fins de prospection sans consentement préalable",
+        "Consentement à la prospection recueilli sans information préalable"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Ajouter une case distincte, non pré-cochée : « J'accepte que mes coordonnées soient transmises à [partenaires nommés] pour recevoir leurs offres »."
+    },
+
+    {
+      "id": "MIN-01",
+      "categorie": "MIN",
+      "intitule": "Données adéquates, pertinentes et limitées",
+      "question": "Chaque donnée collectée est-elle nécessaire à au moins une finalité déclarée ?",
+      "nature": "bonne_pratique",
+      "articles": [],
+      "articles_connexes": ["Art. 18", "Art. 36 al. 2"],
+      "references_bonnes_pratiques": ["RGPD art. 5 §1 c)"],
+      "documents": ["formulaire", "registre"],
+      "condition": null,
+      "criteres_ecart": [
+        "Donnée sans lien avec aucune finalité (ex. numéro de CNI pour une newsletter, situation matrimoniale pour une inscription à un cours, date de naissance complète pour un devis)",
+        "Champ libre « autres informations » sans finalité"
+      ],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Supprimer le champ, ou le rendre facultatif en expliquant son utilité.",
+      "note": "La loi n'impose la minimisation en termes explicites que pour les mineurs (art. 18) et l'interconnexion (art. 36 al. 2). Ailleurs, c'est une bonne pratique. Voir MIN-02 pour les mineurs."
+    },
+    {
+      "id": "MIN-02",
+      "categorie": "MIN",
+      "intitule": "Minimisation obligatoire pour les mineurs",
+      "question": "Pour une offre de services à des mineurs, les données sont-elles limitées au strict nécessaire ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 18"],
+      "documents": ["formulaire", "registre"],
+      "condition": "Offre de services visant des mineurs",
+      "criteres_ecart": [
+        "Donnée non nécessaire à la finalité collectée auprès d'un mineur"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Retirer du formulaire toute donnée non indispensable au service fourni au mineur."
+    },
+    {
+      "id": "MIN-03",
+      "categorie": "MIN",
+      "intitule": "Champs obligatoires et facultatifs distingués",
+      "question": "Le formulaire indique-t-il clairement quels champs sont obligatoires ?",
+      "nature": "bonne_pratique",
+      "articles": [],
+      "articles_connexes": ["Art. 14"],
+      "references_bonnes_pratiques": ["RGPD art. 13 §2 e)"],
+      "documents": ["formulaire"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune distinction entre champs obligatoires et facultatifs"
+      ],
+      "gravite": "mineure",
+      "methode": "regle",
+      "correction_type": "Marquer les champs obligatoires (ex. astérisque) et préciser les conséquences d'un refus de les remplir."
+    },
+    {
+      "id": "MIN-04",
+      "categorie": "MIN",
+      "intitule": "Exactitude et mise à jour",
+      "question": "Un processus permet-il de tenir les données à jour et de corriger les données inexactes ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 12", "Art. 42"],
+      "documents": ["politique", "registre"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucun moyen de mise à jour ou de correction prévu"
+      ],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Prévoir un espace ou un contact pour la mise à jour, et une revue périodique des données."
+    },
+    {
+      "id": "MIN-05",
+      "categorie": "MIN",
+      "intitule": "Non-discrimination",
+      "question": "Le traitement tient-il compte de la classe sociale, de l'origine ethnique ou régionale, de l'appartenance syndicale, de l'opinion politique ou de la conviction religieuse ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 17"],
+      "documents": ["formulaire", "registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Ces critères sont collectés ou utilisés pour sélectionner, classer, tarifer ou recruter"
+      ],
+      "gravite": "critique",
+      "methode": "llm",
+      "correction_type": "Supprimer ces critères de la collecte et de toute règle de décision."
+    },
+
+    {
+      "id": "SEN-01",
+      "categorie": "SEN",
+      "intitule": "Données sensibles",
+      "question": "Le traitement porte-t-il sur des données sensibles au sens de l'art. 5 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 5", "Art. 48 al. 1"],
+      "documents": ["formulaire", "registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Collecte d'une donnée sensible : opinions ou activités religieuses, philosophiques, politiques, syndicales ; transactions bancaires ; origine raciale, ethnique, linguistique ou régionale ; vie sexuelle ; génétique ; biométrie ; santé ; poursuites judiciaires et sanctions pénales",
+        "Exemples courants dans les formulaires : « région d'origine », « ethnie », « langue maternelle », « religion », empreinte digitale, photo pour reconnaissance faciale, casier judiciaire",
+        "Donnée sensible conservée sans consentement exprès de la personne"
+      ],
+      "gravite": "critique",
+      "methode": "mixte",
+      "correction_type": "Supprimer la donnée si elle n'est pas indispensable. Sinon, obtenir un consentement exprès et faire valider la licéité par un juriste.",
+      "sanctions": ["Art. 66 : 6 mois à 2 ans d'emprisonnement et 500 000 à 5 millions FCFA"],
+      "note": "L'art. 48 al. 1 interdit le traitement de plusieurs catégories, tandis que l'art. 66 sanctionne leur conservation « sans le consentement exprès ». L'articulation entre les deux est à trancher par un juriste.",
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+    {
+      "id": "SEN-02",
+      "categorie": "SEN",
+      "intitule": "Données liées aux transactions bancaires",
+      "question": "Le traitement porte-t-il sur des données de transactions bancaires, et l'autorisation des administrations compétentes est-elle obtenue ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 48 al. 2"],
+      "documents": ["registre", "annexes"],
+      "condition": "Données de comptes, de paiements ou d'historiques de transactions bancaires",
+      "criteres_ecart": [
+        "Aucune autorisation préalable des administrations et structures compétentes mentionnée"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Identifier l'administration compétente, obtenir son autorisation et la référencer au registre.",
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+
+    {
+      "id": "CON-01",
+      "categorie": "CON",
+      "intitule": "Durée de conservation définie",
+      "question": "Une durée de conservation est-elle fixée pour les données ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 13 al. 1", "Art. 21"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune durée indiquée",
+        "Formule indéterminée : « aussi longtemps que nécessaire », « indéfiniment », « sans limite »",
+        "Durée liée à un événement sans délai maximal (ex. « jusqu'à la clôture du compte » pour un compte inactif depuis des années)"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Fixer une durée chiffrée par catégorie de données. Ex. : « Données des clients : durée de la relation + 3 ans ; prospects : 3 ans après le dernier contact »."
+    },
+    {
+      "id": "CON-02",
+      "categorie": "CON",
+      "intitule": "Durée proportionnée à la finalité",
+      "question": "La durée annoncée est-elle justifiée par la finalité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 13 al. 1", "Art. 28"],
+      "documents": ["registre", "politique"],
+      "condition": "Une durée est indiquée",
+      "criteres_ecart": [
+        "Durée manifestement excessive (ex. CV conservés sans limite, prospects conservés 10 ans)",
+        "Durée supérieure au délai maximal fixé par le référentiel de l'Autorité, une fois publié"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Réduire la durée à ce qu'exige la finalité, en la justifiant.",
+      "textes_application_attendus": true
+    },
+    {
+      "id": "CON-03",
+      "categorie": "CON",
+      "intitule": "Cohérence avec l'autorisation",
+      "question": "La durée annoncée correspond-elle à celle précisée dans l'autorisation de traitement ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 13 al. 2"],
+      "documents": ["registre", "politique", "annexes"],
+      "condition": "L'autorisation de l'Autorité est fournie",
+      "criteres_ecart": [
+        "Durée différente de celle de l'autorisation"
+      ],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Aligner la durée du registre et de la politique sur celle de l'autorisation."
+    },
+    {
+      "id": "CON-04",
+      "categorie": "CON",
+      "intitule": "Conservation au-delà de la durée",
+      "question": "Si les données sont gardées après la durée prévue, est-ce uniquement à des fins historiques, statistiques ou de recherche ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 13 al. 3"],
+      "documents": ["registre", "politique"],
+      "condition": "Archivage ou conservation prolongée mentionnés",
+      "criteres_ecart": [
+        "Archivage « à toutes fins utiles » ou pour la prospection après la durée prévue"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Limiter l'archivage aux fins historiques, statistiques ou de recherche, ou supprimer les données à l'échéance."
+    },
+    {
+      "id": "CON-05",
+      "categorie": "CON",
+      "intitule": "Durée par catégorie et sort des données à l'échéance",
+      "question": "La durée est-elle précisée par catégorie de données, avec la suppression ou l'anonymisation prévue à l'échéance ?",
+      "nature": "bonne_pratique",
+      "articles": [],
+      "articles_connexes": ["Art. 23 al. 2", "Art. 38 al. 1"],
+      "references_bonnes_pratiques": ["RGPD art. 5 §1 e)", "RGPD art. 30 §1 f)"],
+      "documents": ["registre", "politique"],
+      "condition": "Une durée est indiquée",
+      "criteres_ecart": [
+        "Une seule durée globale pour toutes les données",
+        "Aucune mention de suppression ou d'anonymisation à l'échéance"
+      ],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Détailler les durées par catégorie et préciser : « À l'échéance, les données sont supprimées ou anonymisées »."
+    },
+
+    {
+      "id": "INF-01",
+      "categorie": "INF",
+      "intitule": "Identité du responsable",
+      "question": "L'information indique-t-elle l'identité et les coordonnées du responsable du traitement ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique", "formulaire"],
+      "condition": null,
+      "criteres_ecart": ["Identité ou coordonnées absentes"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Ajouter : nom de l'organisme, adresse, e-mail de contact."
+    },
+    {
+      "id": "INF-02",
+      "categorie": "INF",
+      "intitule": "Finalités et catégories de données annoncées",
+      "question": "L'information présente-t-elle les finalités et les catégories de données ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique", "formulaire"],
+      "condition": null,
+      "criteres_ecart": ["Finalités ou catégories de données non annoncées"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Ajouter une section « Pourquoi et quelles données » reprenant les finalités du registre."
+    },
+    {
+      "id": "INF-03",
+      "categorie": "INF",
+      "intitule": "Destinataires annoncés",
+      "question": "L'information indique-t-elle les destinataires auxquels les données peuvent être communiquées ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Destinataires absents",
+        "Formule vague : « nos partenaires », « des tiers »"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Lister les destinataires ou leurs catégories précises (ex. « prestataire d'hébergement », « service comptabilité »)."
+    },
+    {
+      "id": "INF-04",
+      "categorie": "INF",
+      "intitule": "Droits des personnes annoncés",
+      "question": "L'information mentionne-t-elle tous les droits prévus à l'art. 21 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique"],
+      "condition": null,
+      "liste_a_verifier": [
+        "accès",
+        "rectification",
+        "effacement",
+        "opposition",
+        "limitation",
+        "portabilité",
+        "information en cas de prospection commerciale",
+        "ne pas faire l'objet d'une décision individuelle automatisée, y compris le profilage",
+        "information sur la décision automatisée, sa logique et ses conséquences",
+        "refuser la communication de ses données à un tiers",
+        "directives post-mortem",
+        "réclamation auprès de l'Autorité de protection des données"
+      ],
+      "criteres_ecart": ["Au moins un droit de la liste n'est pas mentionné (lister lesquels)"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Compléter la section « Vos droits » avec les droits manquants et le moyen de les exercer.",
+      "note": "La réclamation se fait auprès de l'Autorité camerounaise, et non auprès d'une autorité étrangère (CNIL, etc.) : erreur fréquente dans les modèles copiés."
+    },
+    {
+      "id": "INF-05",
+      "categorie": "INF",
+      "intitule": "Possibilité de refuser de figurer au fichier",
+      "question": "L'information indique-t-elle la possibilité de refuser de figurer sur le fichier ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique", "formulaire"],
+      "condition": null,
+      "criteres_ecart": ["Mention absente"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Ajouter : « Vous pouvez refuser de figurer dans ce fichier en nous contactant à [adresse] »."
+    },
+    {
+      "id": "INF-06",
+      "categorie": "INF",
+      "intitule": "Durée de conservation annoncée",
+      "question": "L'information indique-t-elle la durée de conservation ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": ["Durée absente de l'information"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Reprendre les durées du registre dans la politique."
+    },
+    {
+      "id": "INF-07",
+      "categorie": "INF",
+      "intitule": "Transferts à l'étranger annoncés",
+      "question": "L'information signale-t-elle tout transfert de données vers un État étranger ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21"],
+      "documents": ["politique"],
+      "condition": "Transfert identifié (voir TRF-01)",
+      "criteres_ecart": ["Transfert existant mais non annoncé"],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Ajouter : pays de destination, organisme destinataire et garanties."
+    },
+    {
+      "id": "INF-08",
+      "categorie": "INF",
+      "intitule": "Information sur la décision automatisée",
+      "question": "En cas de décision automatisée, l'information explique-t-elle la logique et les conséquences prévues ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 21", "Art. 44 al. 2"],
+      "documents": ["politique"],
+      "condition": "Décision automatisée ou profilage identifiés",
+      "criteres_ecart": ["Logique sous-jacente ou conséquences non expliquées"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Expliquer en langage simple les critères utilisés, l'effet de la décision et le moyen d'obtenir une intervention humaine."
+    },
+    {
+      "id": "INF-09",
+      "categorie": "INF",
+      "intitule": "Information claire, fournie au moment de la collecte",
+      "question": "L'information est-elle donnée au plus tard lors de la collecte, de façon claire et transparente ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 14", "Art. 21"],
+      "documents": ["formulaire", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Formulaire sans mention d'information ni lien vers la politique",
+        "Information donnée seulement après la collecte",
+        "Texte juridique opaque ou difficile d'accès"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Ajouter sous le formulaire une mention courte (responsable, finalité, droits) et un lien vers la politique complète.",
+      "references_bonnes_pratiques": ["RGPD art. 12 §1"],
+      "note": "Bonne pratique : proposer l'information en français et en anglais."
+    },
+
+    {
+      "id": "DRT-01",
+      "categorie": "DRT",
+      "intitule": "Procédure d'exercice des droits",
+      "question": "Un canal et une procédure permettent-ils d'exercer les droits ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 37", "Art. 39", "Art. 42"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucun contact ni procédure",
+        "Justificatifs exigés disproportionnés (la loi demande seulement de justifier de son identité, art. 42)"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Indiquer une adresse e-mail et postale dédiées, et la procédure de réponse.",
+      "sanctions": ["Art. 56 : amende de 1 à 10 millions FCFA pour refus de communiquer les informations", "Art. 64 al. 2 : 1 à 3 ans d'emprisonnement pour refus de rectifier ou d'effacer"],
+      "textes_application_attendus": true,
+      "note": "Les délais de réponse seront fixés par voie réglementaire (art. 47)."
+    },
+    {
+      "id": "DRT-02",
+      "categorie": "DRT",
+      "intitule": "Gratuité",
+      "question": "Les droits d'accès et de portabilité sont-ils exercés sans frais excessifs ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 39", "Art. 43 al. 1"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Frais demandés pour la portabilité",
+        "Frais de copie supérieurs au coût de reproduction"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Rendre la portabilité gratuite et limiter les frais de copie au coût de reproduction."
+    },
+    {
+      "id": "DRT-03",
+      "categorie": "DRT",
+      "intitule": "Opposition à la prospection",
+      "question": "La personne peut-elle s'opposer facilement et à tout moment à la prospection ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 40 al. 1", "Art. 40 al. 2", "Art. 40 al. 4"],
+      "documents": ["politique", "formulaire"],
+      "condition": "Prospection directe",
+      "criteres_ecart": [
+        "Aucun lien de désinscription ni moyen d'opposition",
+        "Poursuite de la prospection après opposition"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Ajouter un lien de désinscription dans chaque message et supprimer la personne des listes dès son opposition.",
+      "sanctions": ["Art. 64 al. 1 : 1 à 3 ans d'emprisonnement et 50 000 à 1 million FCFA"]
+    },
+    {
+      "id": "DRT-04",
+      "categorie": "DRT",
+      "intitule": "Effacement et information des destinataires",
+      "question": "Une procédure d'effacement existe-t-elle, et les destinataires en sont-ils informés ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 38 al. 1", "Art. 38 al. 2", "Art. 23 al. 1", "Art. 23 al. 2"],
+      "documents": ["politique", "registre"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune procédure d'effacement",
+        "Aucune information des sous-traitants ou destinataires lors d'une demande d'effacement"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Décrire la procédure d'effacement sans délai et sa propagation aux destinataires et sous-traitants."
+    },
+    {
+      "id": "DRT-05",
+      "categorie": "DRT",
+      "intitule": "Limitation du traitement",
+      "question": "La personne peut-elle obtenir la limitation du traitement si elle conteste l'exactitude des données ou la finalité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 46 al. 1", "Art. 46 al. 2"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": ["Droit à la limitation absent ou sans modalité"],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Ajouter le droit à la limitation et ses effets (données conservées mais plus utilisées)."
+    },
+    {
+      "id": "DRT-06",
+      "categorie": "DRT",
+      "intitule": "Intervention humaine sur les décisions automatisées",
+      "question": "La personne peut-elle obtenir une intervention humaine, exprimer son point de vue et contester la décision ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 44 al. 3"],
+      "documents": ["politique"],
+      "condition": "Décision automatisée identifiée",
+      "criteres_ecart": ["Aucune voie de recours humain prévue"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Prévoir et annoncer un recours auprès d'une personne habilitée à réexaminer la décision."
+    },
+    {
+      "id": "DRT-07",
+      "categorie": "DRT",
+      "intitule": "Décès et directives post-mortem",
+      "question": "Le sort des données après le décès est-il prévu ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 45", "Art. 21"],
+      "documents": ["politique"],
+      "condition": null,
+      "criteres_ecart": ["Aucune mention des directives post-mortem ni de l'arrêt du traitement au décès"],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Indiquer que la personne peut laisser des directives et que le traitement cesse au décès, sauf exceptions de l'art. 45 al. 2."
+    },
+
+    {
+      "id": "PRF-01",
+      "categorie": "PRF",
+      "intitule": "Profilage",
+      "question": "Le traitement comporte-t-il un profilage, c'est-à-dire l'évaluation automatisée de la santé, des préférences, de la localisation ou de la situation économique d'une personne ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 5", "Art. 65"],
+      "documents": ["politique", "registre"],
+      "condition": null,
+      "criteres_ecart": [
+        "Scoring (crédit, risque, solvabilité), segmentation comportementale, publicité ciblée, recommandations personnalisées, suivi de localisation"
+      ],
+      "gravite": "critique",
+      "methode": "mixte",
+      "correction_type": "Supprimer le profilage, ou faire valider sa licéité par un juriste avant toute mise en œuvre.",
+      "sanctions": ["Art. 65 : 3 à 10 ans d'emprisonnement et 1 à 20 millions FCFA", "Art. 71 : 50 millions à 1 milliard FCFA pour les personnes morales"],
+      "note": "L'art. 65 punit le traitement « à des fins de profilage » sans exception explicite, alors que l'art. 44 al. 2 admet les décisions automatisées avec consentement. L'articulation est à confirmer par un juriste.",
+      "verdict_par_defaut": "a_verifier_humain"
+    },
+    {
+      "id": "PRF-02",
+      "categorie": "PRF",
+      "intitule": "Décision exclusivement automatisée",
+      "question": "Une décision est-elle prise uniquement par un système automatisé, et si oui, avec un consentement préalable explicite ou une autorisation légale ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 44 al. 1", "Art. 44 al. 2"],
+      "documents": ["politique", "registre"],
+      "condition": "Décision automatisée identifiée",
+      "criteres_ecart": [
+        "Ni consentement préalable, explicite et éclairé, ni texte légal autorisant la décision"
+      ],
+      "gravite": "critique",
+      "methode": "llm",
+      "correction_type": "Recueillir un consentement explicite après information, ou introduire une validation humaine de chaque décision."
+    },
+
+    {
+      "id": "DST-01",
+      "categorie": "DST",
+      "intitule": "Contrat de sous-traitance",
+      "question": "Chaque sous-traitant est-il lié par un contrat qui précise les données, les personnes concernées et les obligations des parties ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 30 al. 2", "Art. 30 al. 3", "Art. 20"],
+      "documents": ["registre", "annexes"],
+      "condition": "Recours à un sous-traitant (hébergeur, CRM, emailing, paie, centre d'appels…)",
+      "criteres_ecart": [
+        "Aucun contrat mentionné",
+        "Contrat sans type de données, catégories de personnes ou obligations et droits des parties"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Signer un contrat de sous-traitance qui précise le type de données, les catégories de personnes, les obligations et les droits de chaque partie."
+    },
+    {
+      "id": "DST-02",
+      "categorie": "DST",
+      "intitule": "Garanties du sous-traitant",
+      "question": "Le responsable s'est-il assuré que le sous-traitant offre des garanties suffisantes de sécurité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 16 al. 1", "Art. 16 al. 2", "Art. 26", "Art. 30 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": "Recours à un sous-traitant",
+      "criteres_ecart": ["Aucune vérification des garanties du sous-traitant"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Documenter les garanties du sous-traitant (mesures de sécurité, certifications, audits) et leur contrôle."
+    },
+    {
+      "id": "DST-03",
+      "categorie": "DST",
+      "intitule": "Responsables conjoints",
+      "question": "En cas de traitement conjoint, une convention rendue publique répartit-elle les obligations ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 31 al. 1", "Art. 31 al. 2", "Art. 31 al. 3"],
+      "documents": ["registre", "politique", "annexes"],
+      "condition": "Plusieurs organismes déterminent ensemble les finalités et les moyens",
+      "criteres_ecart": [
+        "Aucune convention",
+        "Convention non publique",
+        "Répartition des rôles, de l'information et de l'exercice des droits non précisée"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Rédiger et publier une convention de responsabilité conjointe."
+    },
+    {
+      "id": "DST-04",
+      "categorie": "DST",
+      "intitule": "Communication et publication des données",
+      "question": "Les tiers destinataires sont-ils identifiés, et toute publication de données est-elle consentie ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 27 al. 1", "Art. 23 al. 3"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Communication à des tiers non identifiés",
+        "Publication de données (listes nominatives, photos, résultats) sans consentement"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Identifier chaque destinataire et recueillir le consentement avant toute publication.",
+      "sanctions": ["Art. 68 : 6 mois à 2 ans d'emprisonnement pour divulgation à un tiers non qualifié"]
+    },
+
+    {
+      "id": "TRF-01",
+      "categorie": "TRF",
+      "intitule": "Identification des transferts",
+      "question": "Des données sont-elles envoyées hors du Cameroun, y compris par l'usage de services en ligne étrangers ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 5", "Art. 21", "Art. 29 al. 2"],
+      "documents": ["registre", "politique"],
+      "condition": null,
+      "criteres_ecart": [
+        "Outil ou hébergeur étranger mentionné (cloud, CRM, emailing, réseaux sociaux, analytics) sans que le transfert soit déclaré"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Recenser les outils utilisés, le pays d'hébergement de chacun, et déclarer les transferts.",
+      "note": "L'usage d'un service hébergé à l'étranger constitue un transfert au sens de la définition de l'art. 5."
+    },
+    {
+      "id": "TRF-02",
+      "categorie": "TRF",
+      "intitule": "Autorisation préalable du transfert",
+      "question": "Chaque transfert hors du Cameroun a-t-il été autorisé par l'Autorité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 32 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": "Transfert identifié",
+      "criteres_ecart": ["Transfert sans mention d'une autorisation de l'Autorité"],
+      "gravite": "critique",
+      "methode": "regle",
+      "correction_type": "Demander l'autorisation de transfert à l'Autorité, ou héberger les données au Cameroun.",
+      "sanctions": ["Art. 60 : amende de 10 à 50 millions FCFA", "Art. 69 : 3 à 10 ans d'emprisonnement et 2 à 20 millions FCFA"],
+      "textes_application_attendus": true
+    },
+    {
+      "id": "TRF-03",
+      "categorie": "TRF",
+      "intitule": "Garanties du transfert",
+      "question": "Le transfert s'appuie-t-il sur les garanties prévues par l'art. 32 al. 2 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 32 al. 2", "Art. 53 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": "Transfert identifié",
+      "criteres_ecart": [
+        "Aucune garantie mentionnée : pays au niveau de protection suffisant (liste publiée par l'Autorité), instrument juridique avec le pays, règles contraignantes de l'importateur, clauses contractuelles types de l'Autorité"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Signer les clauses contractuelles types publiées par l'Autorité avec l'importateur et les référencer au registre."
+    },
+
+    {
+      "id": "SEC-01",
+      "categorie": "SEC",
+      "intitule": "Mesures techniques et organisationnelles",
+      "question": "Des mesures de sécurité concrètes sont-elles décrites ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 7", "Art. 15", "Art. 22 al. 2", "Art. 24 al. 3"],
+      "documents": ["registre", "politique", "annexes"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune mesure décrite",
+        "Formule vague : « nous prenons votre sécurité au sérieux »",
+        "Ni chiffrement ni restriction des accès mentionnés"
+      ],
+      "gravite": "majeure",
+      "methode": "mixte",
+      "correction_type": "Décrire les mesures : chiffrement, contrôle d'accès, journalisation, sauvegardes, sensibilisation du personnel."
+    },
+    {
+      "id": "SEC-02",
+      "categorie": "SEC",
+      "intitule": "Habilitations et confidentialité du personnel",
+      "question": "Seules les personnes habilitées accèdent aux données, sur instruction et sous engagement de confidentialité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 24 al. 1", "Art. 24 al. 2", "Art. 25 al. 3", "Art. 27 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": ["Aucune gestion des habilitations ni engagement de confidentialité"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Définir des profils d'accès par fonction et faire signer un engagement de confidentialité."
+    },
+    {
+      "id": "SEC-03",
+      "categorie": "SEC",
+      "intitule": "Traçabilité des accès",
+      "question": "Peut-on retrouver a posteriori qui a accédé aux données, ce qui a été modifié et quand ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 27 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": "Traitement informatisé",
+      "criteres_ecart": ["Aucune journalisation des accès et des modifications"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Mettre en place une journalisation des accès et des opérations (lecture, modification, copie, suppression)."
+    },
+    {
+      "id": "SEC-04",
+      "categorie": "SEC",
+      "intitule": "Disponibilité et sauvegardes",
+      "question": "La disponibilité des données est-elle garantie, notamment par des sauvegardes protégées ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 25 al. 2", "Art. 27 al. 1"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": ["Aucune sauvegarde ni mesure de résilience mentionnée"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Prévoir des sauvegardes régulières, chiffrées, stockées séparément et testées."
+    },
+    {
+      "id": "SEC-05",
+      "categorie": "SEC",
+      "intitule": "Procédure en cas de violation de données",
+      "question": "Une procédure prévoit-elle d'informer sans délai l'Autorité ET les personnes concernées en cas de violation ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 22 al. 1"],
+      "documents": ["registre", "politique", "annexes"],
+      "condition": null,
+      "criteres_ecart": [
+        "Aucune procédure",
+        "Information prévue seulement pour l'Autorité, ou seulement en cas de risque élevé"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Rédiger une procédure de notification sans délai à l'Autorité et à chaque personne concernée.",
+      "note": "La loi impose d'informer les personnes concernées dans tous les cas, contrairement au RGPD qui le réserve aux risques élevés. Les procédures copiées du RGPD sont donc souvent incomplètes."
+    },
+    {
+      "id": "SEC-06",
+      "categorie": "SEC",
+      "intitule": "Référentiel de l'Autorité et rapport annuel",
+      "question": "Les mesures suivent-elles le référentiel de l'Autorité, et un rapport annuel lui est-il adressé ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 24 al. 3", "Art. 27 al. 2"],
+      "documents": ["registre", "annexes"],
+      "condition": null,
+      "criteres_ecart": ["Aucune référence au référentiel ni au rapport annuel"],
+      "gravite": "mineure",
+      "methode": "llm",
+      "correction_type": "Planifier le rapport annuel à l'Autorité et aligner les mesures sur son référentiel dès sa publication.",
+      "sanctions": ["Art. 57 : amende de 5 à 20 millions FCFA pour non-respect du référentiel"],
+      "verdict_par_defaut": "a_verifier_humain",
+      "textes_application_attendus": true
+    },
+
+    {
+      "id": "INT-01",
+      "categorie": "INT",
+      "intitule": "Licéité de l'interconnexion",
+      "question": "Si le traitement croise des fichiers, cette interconnexion est-elle nécessaire au respect d'une obligation légale ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 36 al. 1"],
+      "documents": ["registre", "politique"],
+      "condition": "Interconnexion de fichiers identifiée",
+      "criteres_ecart": ["Interconnexion non fondée sur une obligation légale"],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Supprimer l'interconnexion, ou citer l'obligation légale qui l'impose.",
+      "sanctions": ["Art. 58 : amende de 1 à 5 millions FCFA"]
+    },
+    {
+      "id": "INT-02",
+      "categorie": "INT",
+      "intitule": "Garanties de l'interconnexion",
+      "question": "L'interconnexion évite-t-elle toute discrimination et s'accompagne-t-elle de mesures de sécurité et de minimisation ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 36 al. 2"],
+      "documents": ["registre", "annexes"],
+      "condition": "Interconnexion de fichiers identifiée",
+      "criteres_ecart": [
+        "Risque de discrimination ou de réduction des droits",
+        "Aucune mesure de sécurité ou de minimisation des données croisées"
+      ],
+      "gravite": "majeure",
+      "methode": "llm",
+      "correction_type": "Limiter les données croisées au strict nécessaire et décrire les mesures de sécurité."
+    },
+    {
+      "id": "INT-03",
+      "categorie": "INT",
+      "intitule": "Interconnexion de données sensibles relatives aux mineurs",
+      "question": "Une interconnexion ou interopérabilité de fichiers de données sensibles relatives aux mineurs est-elle autorisée par l'Autorité ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 19 al. 2"],
+      "documents": ["registre", "annexes"],
+      "condition": "Interconnexion portant sur des données sensibles de mineurs",
+      "criteres_ecart": ["Aucune autorisation spécifique de l'Autorité"],
+      "gravite": "critique",
+      "methode": "regle",
+      "correction_type": "Suspendre l'interconnexion et demander une autorisation spécifique à l'Autorité.",
+      "textes_application_attendus": true
+    },
+
+    {
+      "id": "REG-01",
+      "categorie": "REG",
+      "intitule": "Existence du registre",
+      "question": "Le traitement est-il inscrit dans un registre des activités de traitement ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 29 al. 1"],
+      "documents": ["registre"],
+      "condition": null,
+      "criteres_ecart": ["Aucune fiche de registre fournie pour le traitement"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Créer la fiche de registre du traitement (physique ou numérique)."
+    },
+    {
+      "id": "REG-02",
+      "categorie": "REG",
+      "intitule": "Mentions obligatoires du registre",
+      "question": "La fiche contient-elle toutes les mentions de l'art. 29 al. 2 ?",
+      "nature": "obligation_legale",
+      "articles": ["Art. 29 al. 2"],
+      "documents": ["registre"],
+      "condition": "Une fiche de registre est fournie",
+      "liste_a_verifier": [
+        "nom et coordonnées du responsable du traitement",
+        "nom du sous-traitant, le cas échéant",
+        "finalités du traitement",
+        "catégories de personnes concernées",
+        "catégories de données",
+        "catégories de destinataires",
+        "documents attestant de garanties appropriées ou numéro de l'autorisation de l'Autorité"
+      ],
+      "criteres_ecart": ["Au moins une mention absente (lister lesquelles)"],
+      "gravite": "majeure",
+      "methode": "regle",
+      "correction_type": "Compléter la fiche avec les mentions manquantes."
+    },
+    {
+      "id": "REG-03",
+      "categorie": "REG",
+      "intitule": "Mentions recommandées du registre",
+      "question": "La fiche précise-t-elle aussi la base légale, les durées de conservation, les transferts et les mesures de sécurité ?",
+      "nature": "bonne_pratique",
+      "articles": [],
+      "articles_connexes": ["Art. 9", "Art. 13", "Art. 32", "Art. 27"],
+      "references_bonnes_pratiques": ["RGPD art. 30 §1 e), f) et g) (transferts, durées, mesures de sécurité)"],
+      "documents": ["registre"],
+      "condition": "Une fiche de registre est fournie",
+      "criteres_ecart": ["Une ou plusieurs de ces informations absentes"],
+      "gravite": "mineure",
+      "methode": "regle",
+      "correction_type": "Ajouter ces rubriques à la fiche : elles facilitent les contrôles et le travail de l'agent.",
+      "note": "L'art. 29 al. 2 ne les exige pas, mais elles sont nécessaires pour vérifier les autres obligations de la loi."
+    }
+  ]
+}
