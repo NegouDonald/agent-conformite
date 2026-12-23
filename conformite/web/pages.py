@@ -16,7 +16,7 @@ from ..journal import entrees, verifier_chaine
 from ..modeles import Analyse, Constat, Dossier, Utilisateur
 from ..referentiel import charger_grille, charger_loi
 from ..schemas import MOTIFS_REJET, DecisionEntree
-from ..score import verdict_effectif
+from ..score import pieces_a_fournir, verdict_effectif
 from .commun import libelles, obtenir, session_db, tous_utilisateurs, utilisateur_page
 
 GABARITS = Jinja2Templates(directory=str(rapport.GABARITS))
@@ -68,8 +68,10 @@ def accueil(request: Request, s: Session = Depends(session_db), u: Utilisateur =
                 pire = min(niveaux, key=NIVEAUX.index) if niveaux else "na"
                 ecarts = sum(1 for n in niveaux if n not in ("conforme", "na"))
                 cases[code] = (pire, ecarts)
-        a_revoir = len(services.constats_a_revoir(derniere)) if derniere and derniere.statut == "terminee" else 0
-        lignes.append({"dossier": d, "analyse": derniere, "cases": cases, "a_revoir": a_revoir})
+        terminee = derniere is not None and derniere.statut == "terminee"
+        a_revoir = len(services.file_de_revue(derniere)) if terminee else 0
+        pieces = len(pieces_a_fournir(grille, derniere).en_attente) if terminee else 0
+        lignes.append({"dossier": d, "analyse": derniere, "cases": cases, "a_revoir": a_revoir, "pieces": pieces})
     return _rendu(request, "accueil.html", s, u, lignes=lignes)
 
 
@@ -145,9 +147,14 @@ def page_analyse(
 ):
     a = obtenir(s, Analyse, analyse_id)
     tous = sorted(a.constats, key=lambda c: (c.priorite, c.controle_id))
+    pieces = pieces_a_fournir(charger_grille(), a)
+    file = services.file_de_revue(a)
+    dans_file, en_pieces = {c.id for c in file}, pieces.ids
     filtres = {
-        "a_revoir": lambda c: c.statut == "en_attente" and c.verdict in ("ecart", "a_verifier_humain", "information_manquante"),
-        "ecarts": lambda c: verdict_effectif(c.statut, c.verdict, c.verdict_final) in ("ecart", "a_verifier_humain", "information_manquante"),
+        "a_revoir": lambda c: c.id in dans_file,
+        "pieces": lambda c: c.id in en_pieces,
+        "ecarts": lambda c: c.id not in en_pieces
+        and verdict_effectif(c.statut, c.verdict, c.verdict_final) in ("ecart", "a_verifier_humain", "information_manquante"),
         "decides": lambda c: c.statut != "en_attente",
         "conformes": lambda c: c.verdict == "conforme",
         "non_applicables": lambda c: c.verdict == "non_applicable",
@@ -155,8 +162,9 @@ def page_analyse(
     }
     choisis = [c for c in tous if filtres.get(filtre, filtres["tous"])(c)]
     compte = {k: sum(1 for c in tous if f(c)) for k, f in filtres.items()}
+    pieces_par_constat = {c.id: docs for c, docs in pieces.constats}
     return _rendu(request, "analyse.html", s, u, analyse=a, constats=choisis, filtre=filtre, compte=compte,
-                  a_revoir=services.constats_a_revoir(a))
+                  a_revoir=services.constats_a_revoir(a), file=file, pieces=pieces, pieces_par_constat=pieces_par_constat)
 
 
 @routeur.get("/constats/{constat_id}", response_class=HTMLResponse)
@@ -173,8 +181,7 @@ def page_constat(constat_id: int, request: Request, s: Session = Depends(session
                     document = doc
                     voisins = doc.segments[max(0, i - 2): i + 3]
                     break
-    file = [x for x in sorted(c.analyse.constats, key=lambda x: (x.priorite, x.controle_id)) if x in services.constats_a_revoir(c.analyse)]
-    suivant = next((x for x in file if x.id != c.id), None)
+    suivant = next((x for x in services.file_de_revue(c.analyse) if x.id != c.id), None)
     articles = [{"ref": r, "texte": loi.texte(r)} for r in c.articles]
     return _rendu(request, "constat.html", s, u, c=c, ctl=ctl, voisins=voisins, document=document, articles=articles,
                   suivant=suivant, motifs=MOTIFS_REJET)
@@ -205,11 +212,24 @@ def decider(
         return _retour(f"/constats/{constat_id}", erreur=str(e))
     except ValueError as e:
         return _retour(f"/constats/{constat_id}", erreur=f"Décision invalide : {e}")
-    restants = services.constats_a_revoir(c.analyse)
+    restants = services.file_de_revue(c.analyse)
     message = f"Décision enregistrée ({nombre} constat(s))."
     if restants:
         return _retour(f"/constats/{restants[0].id}" if restants[0].id != c.id else f"/analyses/{c.analyse_id}", message)
+    pieces = len(pieces_a_fournir(charger_grille(), c.analyse).en_attente)
+    if pieces:
+        return _retour(f"/analyses/{c.analyse_id}?filtre=pieces", message + f" Il reste {pieces} pièce(s) manquante(s) à confirmer.")
     return _retour(f"/analyses/{c.analyse_id}", message + " Tous les constats sont revus.")
+
+
+@routeur.post("/analyses/{analyse_id}/pieces-manquantes")
+def confirmer_pieces(analyse_id: int, s: Session = Depends(session_db), u: Utilisateur = Depends(utilisateur_page)):
+    a = obtenir(s, Analyse, analyse_id)
+    try:
+        nombre = services.confirmer_pieces_manquantes(s, a, u)
+    except (services.ErreurMetier, services.AccesRefuse) as e:
+        return _retour(f"/analyses/{analyse_id}", erreur=str(e))
+    return _retour(f"/analyses/{analyse_id}", f"{nombre} pièce(s) manquante(s) confirmée(s).")
 
 
 @routeur.post("/analyses/{analyse_id}/validation")

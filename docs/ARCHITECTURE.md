@@ -75,9 +75,9 @@ Avant tout appel à un modèle externe, les e-mails, téléphones camerounais, n
 | Fichier | Rôle |
 |---|---|
 | `motifs.py` | Le vocabulaire : listes d'expressions régulières par thème (finalités vagues, bases légales du RGPD, données sensibles, services étrangers, droits de l'art. 21…). C'est le fichier à enrichir en premier. |
-| `contexte.py` | La classe `Contexte` : segments, champs du formulaire, fiche, indicateurs, et les recherches utiles (`premier`, `section`, `chercher_affirmatif`, `segment_du_champ`). |
+| `contexte.py` | La classe `Contexte` : segments, champs du formulaire, fiche, indicateurs, et les recherches utiles (`premier`, `section`, `chercher_affirmatif`, `segment_du_champ`). Quand un titre et le texte qui le suit contiennent le motif, `premier` cite le texte. |
 | `selection.py` | Une fonction par condition de la grille (« Des personnes de moins de 18 ans sont concernées » → `indicateurs["mineurs"]`). Un contrôle écarté devient `non_applicable` avec sa raison. |
-| `regles.py` | Les 66 contrôles en Python, chacun décoré par `@controle("ID")`. Pour les contrôles `regle`, la fonction fait foi ; pour `llm` et `mixte`, elle sert en mode hors ligne et d'indice pour le modèle. |
+| `regles.py` | Les 66 contrôles en Python, chacun décoré par `@controle("ID")`. Pour les contrôles `regle`, la fonction fait foi ; pour `llm` et `mixte`, elle sert en mode hors ligne et d'indice pour le modèle. `absent()` écrit les constats d'absence : il ne cite que les documents lus, et rend « information manquante » (pas « écart ») si un document où l'information se trouve d'habitude n'a pas été fourni. La minimisation et les données sensibles se lisent dans les champs du formulaire et dans les listes de données (`extraction.segments_donnees` : rubriques du registre, section « Quelles données ? » de la politique). |
 | `evaluation.py` | L'orchestration : règles d'abord, puis un appel au modèle par catégorie ; un contrôle oublié est relancé seul, puis remplacé par la règle (signalé) ; `contre_lecture()` pour les écarts critiques. |
 
 ### `garde_fous.py`
@@ -85,7 +85,9 @@ Avant tout appel à un modèle externe, les e-mails, téléphones camerounais, n
 Voir le tableau du README. Points d'implémentation :
 
 - la similarité d'un passage est calculée avec `rapidfuzz.partial_ratio` sur le texte compacté, d'abord dans le segment cité, puis dans tous les segments du même document (l'ancre est corrigée si le passage est ailleurs) ;
+- une ancre recopiée par le modèle en tête du passage (`[POL-p1-§8] …`, motif `ANCRE_EN_TETE`) est retirée avant la comparaison, et reprise comme localisation si celle-ci manque ;
 - un écart dont la citation n'est pas retrouvée devient « à vérifier » : on ne montre jamais comme établi un écart fondé sur un passage introuvable ;
+- `_verifier_piece()` : un écart sans passage cité, sur un contrôle (hors REG-01) dont un document nécessaire n'a pas été fourni, devient « information manquante » si les règles concluent de même (garde-fou `piece_manquante`). Les écarts appuyés sur un passage réel ne sont pas touchés ;
 - la **priorité** d'un constat (1 = à revoir en premier) dépend de sa gravité, de son verdict et de sa confiance.
 
 ### `pipeline.py` — les étapes 2 à 6
@@ -99,6 +101,8 @@ Un `ThreadPoolExecutor` de `CONFORMITE_WORKERS` fils. `soumettre(analyse_id)` es
 ### `services.py`
 
 Toutes les règles métier hors pipeline : création de dossier, dépôt (taille maximale, type deviné, cache par empreinte), lot ZIP (un répertoire = un dossier, aucune extraction sur disque), décisions humaines (droits, motifs, propagation), validation du rapport, comparaison de deux analyses.
+
+**Pièces à fournir.** `score.pieces_a_fournir()` regroupe les constats « information manquante » des contrôles qui ont besoin d'un document non fourni (d'après les indicateurs `registre_fourni`, `formulaire_fourni`, `politique_fourni`, pris au moment de l'analyse), et calcule les points de score qu'ils retirent. `file_de_revue()` est la file examinée un par un : elle les exclut. `constats_a_revoir()` les garde, car la validation du rapport les attend. `confirmer_pieces_manquantes()` les valide en une fois, une décision tracée par constat. Le rapport les présente dans une section « Pièces à fournir » et non parmi les écarts.
 
 ### `journal.py`
 

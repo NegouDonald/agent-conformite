@@ -1,7 +1,8 @@
 """Opérations métier appelées par l'API et par l'interface web.
 
-Dossiers, dépôt de documents, lots, lancement d'analyse, décisions humaines,
-validation du rapport, comparaison de deux analyses.
+Dossiers, dépôt de documents, lots, lancement d'analyse, décisions humaines
+(une par une, ou groupée pour les pièces manquantes), validation du rapport,
+comparaison de deux analyses.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from .modeles import Analyse, Constat, Decision, Document, Dossier, Segment, Uti
 from .pipeline import executer_analyse
 from .referentiel import charger_grille
 from .schemas import CODES_DOCUMENT, MOTIFS_REJET, TYPES_DOCUMENT, DecisionEntree
-from .score import score_analyse, verdict_effectif
+from .score import pieces_a_fournir, score_analyse, verdict_effectif
 
 TAILLE_MAX_FICHIER = 20 * 1024 * 1024
 FICHIERS_MAX_PAR_LOT = 500
@@ -238,11 +239,32 @@ def decider(s: Session, constat: Constat, utilisateur: Utilisateur, entree: Deci
 
 
 def constats_a_revoir(analyse: Analyse) -> list[Constat]:
-    """Constats qui attendent une décision avant le rapport final."""
+    """Constats qui attendent une décision avant le rapport final (pièces manquantes comprises)."""
     return [
         c for c in analyse.constats
         if c.statut == "en_attente" and c.verdict in ("ecart", "a_verifier_humain", "information_manquante")
     ]
+
+
+def file_de_revue(analyse: Analyse) -> list[Constat]:
+    """Constats à examiner un par un, dans l'ordre de priorité. Les « pièces manquantes »
+    n'y sont pas : elles se confirment en une fois (confirmer_pieces_manquantes)."""
+    exclus = pieces_a_fournir(charger_grille(), analyse).ids
+    return sorted((c for c in constats_a_revoir(analyse) if c.id not in exclus), key=lambda c: (c.priorite, c.controle_id))
+
+
+def confirmer_pieces_manquantes(s: Session, analyse: Analyse, utilisateur: Utilisateur) -> int:
+    """Valide d'un coup les constats « information manquante » dus à une pièce non fournie.
+    Chaque constat reçoit sa propre décision, tracée au journal comme une décision unitaire."""
+    pieces = pieces_a_fournir(charger_grille(), analyse)
+    en_attente = pieces.en_attente
+    if not en_attente:
+        raise ErreurMetier("Aucune pièce manquante à confirmer.")
+    entree = DecisionEntree(
+        action="valider",
+        commentaire=f"Confirmation groupée : pièce(s) non fournie(s) ({', '.join(pieces.documents)}).",
+    )
+    return sum(decider(s, c, utilisateur, entree) for c in en_attente)
 
 
 def valider_rapport(s: Session, analyse: Analyse, utilisateur: Utilisateur) -> None:
@@ -252,7 +274,9 @@ def valider_rapport(s: Session, analyse: Analyse, utilisateur: Utilisateur) -> N
         raise ErreurMetier("L'analyse n'est pas terminée.")
     restants = constats_a_revoir(analyse)
     if restants:
-        raise ErreurMetier(f"{len(restants)} constat(s) attendent encore une décision.")
+        pieces = len(pieces_a_fournir(charger_grille(), analyse).en_attente)
+        detail = f", dont {pieces} pièce(s) manquante(s) à confirmer" if pieces else ""
+        raise ErreurMetier(f"{len(restants)} constat(s) attendent encore une décision{detail}.")
     analyse.statut_rapport = "valide"
     analyse.rapport_valide_par = utilisateur.id
     s.commit()

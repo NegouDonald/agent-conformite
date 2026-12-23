@@ -13,7 +13,7 @@ import json
 from ..referentiel import Controle, Grille, Loi
 from ..texte import SegmentVue
 
-VERSION_PROMPTS = "1.1.0"
+VERSION_PROMPTS = "1.3.0"
 
 VERDICTS = ["conforme", "ecart", "information_manquante", "non_applicable", "a_verifier_humain"]
 
@@ -22,8 +22,8 @@ du 23 décembre 2024 relative à la protection des données à caractère person
 Règles impératives :
 1. Tu t'appuies UNIQUEMENT sur les documents et les articles de loi fournis dans le message. \
 Tu ne cites jamais un article de mémoire ni un texte étranger (RGPD, CNIL…) comme s'il s'appliquait au Cameroun.
-2. Chaque passage cité est recopié MOT POUR MOT depuis un segment du document, avec l'ancre du segment \
-entre crochets telle qu'elle apparaît (ex. POL-p1-§12). Si l'écart vient d'une absence, laisse le passage vide.
+2. Chaque passage cité est recopié MOT POUR MOT depuis un segment du document, sans l'ancre : l'ancre \
+du segment (ex. POL-p1-§12) va dans « localisation ». Si l'écart vient d'une absence, laisse le passage vide.
 3. Un contrôle de nature « bonne_pratique » ne cite aucun article comme une obligation.
 4. En cas de doute réel, utilise le verdict « a_verifier_humain » : un humain tranchera.
 5. Réponds en français, de façon factuelle et brève."""
@@ -45,24 +45,31 @@ def formater_segments(segments: list[SegmentVue], textes: dict[str, str] | None 
 # --- Extraction -----------------------------------------------------------------
 
 def schema_extraction(grille: Grille) -> dict:
-    proprietes = {}
-    for nom, description in grille.schema_extraction["champs"].items():
-        proprietes[nom] = {
-            "type": "object",
-            "description": description,
-            "properties": {
-                "valeur": {
-                    "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "null"}],
-                    "description": "Valeur extraite, ou null si absente des documents.",
-                },
-                "ancres": {"type": "array", "items": {"type": "string"}, "description": "Ancres des segments justificatifs."},
-            },
-            "required": ["valeur", "ancres"],
-        }
+    """Une liste d'éléments {nom, valeur, ancres}, un par champ trouvé.
+
+    Pourquoi une liste et pas un objet à 20 propriétés : l'API Claude refuse ce second schéma en
+    sortie structurée (plus de 16 champs à union, puis « grammaire compilée trop grande »).
+    La description de chaque champ est donnée dans le prompt (prompt_extraction)."""
     return {
         "type": "object",
         "properties": {
-            "champs": {"type": "object", "properties": proprietes, "required": list(proprietes)},
+            "champs": {
+                "type": "array",
+                "description": "Un élément par champ renseigné dans les documents. Un champ absent n'apparaît pas.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "nom": {"type": "string", "enum": list(grille.schema_extraction["champs"])},
+                        "valeur": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Un ou plusieurs textes courts, tirés des documents.",
+                        },
+                        "ancres": {"type": "array", "items": {"type": "string"}, "description": "Ancres des segments justificatifs."},
+                    },
+                    "required": ["nom", "valeur", "ancres"],
+                },
+            },
             "contradictions": {
                 "type": "array",
                 "items": {"type": "string"},
@@ -75,9 +82,12 @@ def schema_extraction(grille: Grille) -> dict:
 
 def prompt_extraction(grille: Grille, segments_formates: str) -> tuple[str, str]:
     systeme = SYSTEME_COMMUN + "\n\nTâche : extraire la fiche consolidée du traitement décrit par les documents."
+    champs = "\n".join(f"- {nom} : {description}" for nom, description in grille.schema_extraction["champs"].items())
     utilisateur = (
         f"{grille.schema_extraction['consigne']}\n\n"
-        "Pour chaque champ, donne la valeur (texte court ou liste) et les ancres des segments qui la justifient. "
+        f"CHAMPS DE LA FICHE :\n{champs}\n\n"
+        "Pour chaque champ renseigné, donne son nom, sa valeur (un ou plusieurs textes courts) et les ancres "
+        "des segments qui la justifient. N'inclus pas les champs absents des documents. "
         "Si les documents se contredisent, décris la contradiction.\n\n"
         f"DOCUMENTS :\n{segments_formates}"
     )
@@ -142,8 +152,10 @@ def prompt_evaluation(
     fiche_json: str,
     segments_formates: str,
     indices: dict[str, str] | None = None,
+    non_fournis: list[str] | None = None,
 ) -> tuple[str, str]:
-    """fiche_json et indices doivent déjà être pseudonymisés par l'appelant."""
+    """fiche_json et indices doivent déjà être pseudonymisés par l'appelant.
+    non_fournis : types de documents absents du dossier (registre, formulaire, politique)."""
     systeme = SYSTEME_COMMUN + (
         "\n\nTâche : évaluer chaque contrôle listé et renvoyer exactement un constat par contrôle, "
         "dans le format demandé. Les articles cités doivent faire partie des « articles autorisés » du contrôle."
@@ -154,10 +166,18 @@ def prompt_evaluation(
         texte_indices = "\n\nINDICES DES RÈGLES AUTOMATIQUES (à vérifier, pas à recopier) :\n" + "\n".join(
             f"- {k} : {v}" for k, v in indices.items()
         )
+    texte_pieces = ""
+    if non_fournis:
+        texte_pieces = (
+            f"\n\nDOCUMENTS NON FOURNIS : {', '.join(non_fournis)}. Une absence ne prouve un écart que si tu as pu lire "
+            "les documents où l'information se trouve d'habitude. Si elle relève d'un document non fourni (mesures de "
+            "sécurité, sous-traitance, garanties de transfert ou analyse d'impact : registre ; champs collectés : "
+            "formulaire), réponds « information_manquante » et non « ecart »."
+        )
     utilisateur = (
         f"CONTRÔLES À ÉVALUER :\n{blocs}\n\n"
         f"FICHE CONSOLIDÉE DU TRAITEMENT :\n{fiche_json}"
-        f"{texte_indices}\n\nDOCUMENTS :\n{segments_formates}"
+        f"{texte_indices}{texte_pieces}\n\nDOCUMENTS :\n{segments_formates}"
     )
     return systeme, utilisateur
 

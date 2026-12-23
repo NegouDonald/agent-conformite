@@ -1,8 +1,8 @@
 {
   "meta": {
     "nom": "Grille de contrôle de conformité — Loi camerounaise n° 2024/017",
-    "version": "0.1.0",
-    "date": "2026-12-20",
+    "version": "0.1.1",
+    "date": "2026-12-23",
     "source_juridique": "Loi n° 2024/017 du 23 décembre 2024 relative à la protection des données à caractère personnel au Cameroun",
     "fichier_texte_loi": "loi_2024_017_articles.json",
     "usage": "L'agent extrait d'abord les informations du traitement (voir schema_extraction), puis applique chaque contrôle dont la condition est remplie. Chaque constat cite au moins un article de la loi et l'extrait exact du document analysé. Un humain valide, modifie ou rejette chaque constat.",
@@ -52,7 +52,7 @@
   },
 
   "schema_extraction": {
-    "consigne": "Pour chaque champ, renvoyer la valeur ET l'extrait exact du document qui la justifie (document, section ou page). Si l'information est absente, renvoyer null avec la mention « non trouvé ». Ne rien inventer.",
+    "consigne": "Pour chaque champ, renvoyer la valeur ET l'extrait exact du document qui la justifie (document, section ou page). Si l'information est absente, le champ reste vide (« non trouvé »). Ne rien inventer.",
     "champs": {
       "responsable": "Identité et coordonnées du responsable du traitement",
       "sous_traitants": "Prestataires qui traitent les données pour le compte du responsable (hébergeur, CRM, emailing, paie…)",
@@ -88,7 +88,7 @@
     "correction_proposee": "Texte de correction prêt à l'emploi",
     "confiance": "0 à 1",
     "validation": { "statut": "en_attente | valide | modifie | rejete", "validateur": null, "date": null, "commentaire": null },
-    "trace": { "version_grille": "0.1.0", "version_modele": null, "version_prompt": null, "horodatage": null }
+    "trace": { "version_grille": "0.1.1", "version_modele": null, "version_prompt": null, "horodatage": null }
   },
 
   "categories": {
@@ -434,7 +434,7 @@
       "articles": [],
       "articles_connexes": ["Art. 18", "Art. 36 al. 2"],
       "references_bonnes_pratiques": ["RGPD art. 5 §1 c)"],
-      "documents": ["formulaire", "registre"],
+      "documents": ["formulaire", "registre", "politique"],
       "condition": null,
       "criteres_ecart": [
         "Donnée sans lien avec aucune finalité (ex. numéro de CNI pour une newsletter, situation matrimoniale pour une inscription à un cours, date de naissance complète pour un devis)",
@@ -452,7 +452,7 @@
       "question": "Pour une offre de services à des mineurs, les données sont-elles limitées au strict nécessaire ?",
       "nature": "obligation_legale",
       "articles": ["Art. 18"],
-      "documents": ["formulaire", "registre"],
+      "documents": ["formulaire", "registre", "politique"],
       "condition": "Offre de services visant des mineurs",
       "criteres_ecart": [
         "Donnée non nécessaire à la finalité collectée auprès d'un mineur"

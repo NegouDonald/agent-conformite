@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..db import nouvelle_session
 from ..modeles import Analyse, Constat, Document, Dossier, Utilisateur
 from ..referentiel import charger_grille
-from ..score import LIBELLES_CLASSEMENT
+from ..score import LIBELLES_CLASSEMENT, pieces_a_fournir
 from ..services import utilisateur_par_defaut
 
 LIBELLES_VERDICT = {
@@ -71,6 +71,14 @@ def json_document(d: Document) -> dict:
     }
 
 
+def json_pieces(a: Analyse) -> dict:
+    pieces = pieces_a_fournir(charger_grille(), a)
+    return {
+        "documents": pieces.documents, "points_perdus": pieces.points, "en_attente": len(pieces.en_attente),
+        "controles": [{"constat_id": c.id, "controle_id": c.controle_id, "pieces": docs, "statut": c.statut} for c, docs in pieces.constats],
+    }
+
+
 def json_analyse(a: Analyse, avec_fiche: bool = False) -> dict:
     compte: dict[str, int] = {}
     for c in a.constats:
@@ -82,6 +90,7 @@ def json_analyse(a: Analyse, avec_fiche: bool = False) -> dict:
         "statut_rapport": a.statut_rapport, "duree_secondes": a.duree_secondes, "erreur": a.erreur,
         "replis_regles": a.replis_regles,
         "constats_par_verdict": compte,
+        "pieces_a_fournir": json_pieces(a),
         "cree_le": a.cree_le.isoformat() if a.cree_le else None,
         "termine_le": a.termine_le.isoformat() if a.termine_le else None,
     }

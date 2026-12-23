@@ -48,7 +48,10 @@ def _appeler(client: ClientLLM, controles: list[Controle], loi: Loi, ctx: Contex
     # Tout ce qui part vers le modèle est pseudonymisé : segments, fiche et indices.
     fiche_json = pseudonymiser(json.dumps(ctx.fiche.model_dump(), ensure_ascii=False, indent=1))
     indices = {k: pseudonymiser(v) for k, v in (indices or {}).items()}
-    systeme, utilisateur = prompt_evaluation(controles, loi, fiche_json, formater_segments(ctx.segments, textes), indices)
+    non_fournis = [d for d in ("registre", "formulaire", "politique") if not ctx.a_document(d)]
+    systeme, utilisateur = prompt_evaluation(
+        controles, loi, fiche_json, formater_segments(ctx.segments, textes), indices, non_fournis
+    )
     brut = client.generer_json(systeme, utilisateur, SCHEMA_EVALUATION, "constats_conformite")
     attendus = {c.id for c in controles}
     resultats: dict[str, ConstatPropose] = {}

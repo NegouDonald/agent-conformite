@@ -39,12 +39,18 @@
   <div class="carte">
     <div class="score">{{ analyse.score if analyse.score is not none else '—' }} <small>/ 100</small></div>
     <strong>{{ LIBELLES_CLASSEMENT.get(analyse.classement, '') }}</strong>
+    {% if pieces and analyse.score is not none %}
+    <p>Points perdus : <strong>{{ '%.1f'|format(100 - analyse.score - pieces.points) }}</strong> pour les écarts relevés,
+      <strong>{{ '%.1f'|format(pieces.points) }}</strong> faute de pièces ({{ pieces.documents|join(', ') }}).</p>
+    {% endif %}
     <p class="muted">Score recalculé à chaque décision humaine. Un seul écart critique suffit à classer le traitement « non conforme ».</p>
   </div>
   <div class="carte">
     <h3>Revue humaine</h3>
-    <p><strong>{{ a_revoir|length }}</strong> constat(s) attendent une décision.</p>
-    {% if a_revoir %}<a class="bouton" href="/constats/{{ a_revoir[0].id }}">Commencer la revue</a>{% endif %}
+    <p><strong>{{ file|length }}</strong> constat(s) à examiner un par un.</p>
+    {% if file %}<a class="bouton" href="/constats/{{ file[0].id }}">Commencer la revue</a>{% endif %}
+    {% if pieces.en_attente %}<p><strong>{{ pieces.en_attente|length }}</strong> pièce(s) manquante(s) à confirmer en une fois
+      (<a href="?filtre=pieces">voir</a>).</p>{% endif %}
     <p class="muted">Rapport : <strong>{{ analyse.statut_rapport }}</strong></p>
     {% if not a_revoir and analyse.statut_rapport != 'valide' %}
     <form method="post" action="/analyses/{{ analyse.id }}/validation">
@@ -64,10 +70,29 @@
   </div>
 </div>
 
+{% if pieces %}
+<div class="carte pieces">
+  <h3>Pièces à fournir : {{ pieces.documents|join(', ') }}</h3>
+  <p>Sans {{ 'ces pièces' if pieces.documents|length > 1 else 'cette pièce' }}, <strong>{{ pieces.constats|length }}</strong> contrôle(s)
+    ne peuvent pas être évalués : ils sont classés « information manquante » et retirent <strong>{{ '%.1f'|format(pieces.points) }}</strong> point(s)
+    au score. Le plus utile est de <a href="/dossiers/{{ analyse.dossier_id }}">déposer {{ 'ces pièces' if pieces.documents|length > 1 else 'cette pièce' }}</a>
+    puis de relancer l'analyse.</p>
+  {% if pieces.en_attente %}
+  <form method="post" action="/analyses/{{ analyse.id }}/pieces-manquantes" class="actions">
+    <a class="bouton secondaire" href="?filtre=pieces">Voir les {{ pieces.constats|length }} contrôle(s)</a>
+    <button type="submit">Confirmer les {{ pieces.en_attente|length }} constat(s) en une fois</button>
+    <span class="muted">Une décision « validé » est enregistrée et tracée pour chacun.</span>
+  </form>
+  {% else %}
+  <p class="muted">Constats confirmés. <a href="?filtre=pieces">Voir les {{ pieces.constats|length }} contrôle(s)</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
 <h2>Constats</h2>
 <div class="onglets">
-  {% for cle, nom in [('a_revoir', 'À revoir'), ('ecarts', 'Écarts'), ('decides', 'Décidés'), ('conformes', 'Conformes'), ('non_applicables', 'Non applicables'), ('tous', 'Tous')] %}
-  <a href="?filtre={{ cle }}" class="{{ 'actif' if filtre == cle else '' }}">{{ nom }} ({{ compte[cle] }})</a>
+  {% for cle, nom in [('a_revoir', 'À revoir'), ('pieces', 'Pièces manquantes'), ('ecarts', 'Écarts'), ('decides', 'Décidés'), ('conformes', 'Conformes'), ('non_applicables', 'Non applicables'), ('tous', 'Tous')] %}
+  {% if cle != 'pieces' or compte[cle] %}<a href="?filtre={{ cle }}" class="{{ 'actif' if filtre == cle else '' }}">{{ nom }} ({{ compte[cle] }})</a>{% endif %}
   {% endfor %}
 </div>
 <table>
@@ -78,7 +103,8 @@
       <td><a href="/constats/{{ c.id }}">{{ c.controle_id }}</a><br><span class="muted">{{ grille.controle(c.controle_id).intitule }}</span></td>
       <td>{{ m.verdict(c.verdict, LIBELLES_VERDICT) }}{% if not c.citation_verifiee %}<br><span class="muted">citation non vérifiée</span>{% endif %}</td>
       <td>{{ m.gravite(c.gravite) }}</td>
-      <td>{{ c.constat }}{% if c.ancre %}<br><span class="ancre">{{ c.ancre }}</span>{% endif %}</td>
+      <td>{{ c.constat }}{% if c.ancre %}<br><span class="ancre">{{ c.ancre }}</span>{% endif %}
+        {% if c.id in pieces_par_constat %}<br><span class="muted">Pièce attendue : {{ pieces_par_constat[c.id]|join(' ou ') }}</span>{% endif %}</td>
       <td class="muted">{{ LIBELLES_SOURCE.get(c.source, c.source) }}<br>confiance {{ '%.2f'|format(c.confiance) }}</td>
       <td>{% if c.verdict != 'non_applicable' %}{{ m.statut(c.statut, LIBELLES_STATUT) }}{% endif %}</td>
     </tr>

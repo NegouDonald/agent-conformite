@@ -44,9 +44,13 @@ class Contexte:
     def chercher(self, motifs, types=None) -> list[Correspondance]:
         return chercher(self.segs(types), motifs)
 
+    @staticmethod
+    def _meilleure(trouves: list[Correspondance]) -> Correspondance | None:
+        """Un titre (« SMS promotionnels ») prouve moins que le texte qui le suit : on cite le texte s'il y en a."""
+        return next((c for c in trouves if c.segment.genre != "titre"), trouves[0] if trouves else None)
+
     def premier(self, motifs, types=None) -> Correspondance | None:
-        trouves = self.chercher(motifs, types)
-        return trouves[0] if trouves else None
+        return self._meilleure(self.chercher(motifs, types))
 
     def present(self, motifs, types=None) -> bool:
         return self.premier(motifs, types) is not None
@@ -66,8 +70,7 @@ class Contexte:
         return bool(self.chercher_affirmatif(motifs, types))
 
     def premier_affirmatif(self, motifs, types=None) -> Correspondance | None:
-        trouves = self.chercher_affirmatif(motifs, types)
-        return trouves[0] if trouves else None
+        return self._meilleure(self.chercher_affirmatif(motifs, types))
 
     def segment(self, ancre: str) -> SegmentVue | None:
         for s in self.segments:

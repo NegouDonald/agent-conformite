@@ -62,3 +62,47 @@ def test_point_delicat_reserve_a_l_humain():
     g, loi = charger_grille(), charger_loi()
     v = verifier(_constat("PRF-01", articles_cites=["Art. 65"]), g.controle("PRF-01"), _ctx(), loi)
     assert v.constat.verdict == "a_verifier_humain"
+
+
+# --- Erreurs observées avec le vrai modèle (claude-sonnet-5-5, dossier carte-fidelite-mboa) ------
+
+def _ctx_politique_seule():
+    return Contexte(segments=[
+        SegmentVue("POL-p1-§1", "politique", "Pourquoi utilisons-nous vos données ?", genre="titre"),
+        SegmentVue("POL-p1-§2", "politique", "Améliorer nos services."),
+        SegmentVue("POL-p1-§3", "politique", "Nous mettons en œuvre toutes les mesures nécessaires pour protéger vos données."),
+    ])
+
+
+def test_ancre_recopiee_en_tete_du_passage():
+    """Le modèle recopiait « [POL-p1-§2] » dans le passage : la citation, juste, était rejetée (79 %)."""
+    g, loi = charger_grille(), charger_loi()
+    c = _constat("FIN-01", extrait_document=ExtraitDocument(document="politique", passage="[POL-p1-§2] Améliorer nos services.", localisation=None))
+    v = verifier(c, g.controle("FIN-01"), _ctx_politique_seule(), loi)
+    assert v.citation_verifiee and v.constat.verdict == "ecart"
+    assert v.constat.extrait_document.passage == "Améliorer nos services."
+    assert v.constat.extrait_document.localisation == "POL-p1-§2"
+
+
+def test_absence_non_etablie_faute_de_piece():
+    """Sans registre, « aucune procédure de violation » n'est pas un écart : information manquante."""
+    g, loi = charger_grille(), charger_loi()
+    v = verifier(_constat("SEC-05"), g.controle("SEC-05"), _ctx_politique_seule(), loi)
+    assert v.constat.verdict == "information_manquante"
+    assert "registre" in v.constat.constat
+    assert not next(r for r in v.garde_fous if r.nom == "piece_manquante").ok
+
+
+def test_piece_manquante_ne_touche_pas_aux_ecarts_etablis():
+    g, loi = charger_grille(), charger_loi()
+    ctx = _ctx_politique_seule()
+    # Écart fondé sur un passage : il reste un écart
+    passage = ExtraitDocument(document="politique", passage="Nous mettons en œuvre toutes les mesures nécessaires pour protéger vos données.", localisation="POL-p1-§3")
+    assert verifier(_constat("SEC-01", extrait_document=passage), g.controle("SEC-01"), ctx, loi).constat.verdict == "ecart"
+    # REG-01 : l'absence du registre est l'écart lui-même
+    assert verifier(_constat("REG-01"), g.controle("REG-01"), ctx, loi).constat.verdict == "ecart"
+    # Information que seule la politique peut donner (droits) : l'absence reste un écart
+    assert verifier(_constat("DRT-04"), g.controle("DRT-04"), ctx, loi).constat.verdict == "ecart"
+    # Dossier complet : rien n'est ramené
+    complet = Contexte(segments=ctx.segments + [SegmentVue("REG-p1-§1", "registre", "Finalité : carte de fidélité.")])
+    assert verifier(_constat("SEC-05"), g.controle("SEC-05"), complet, loi).constat.verdict == "ecart"

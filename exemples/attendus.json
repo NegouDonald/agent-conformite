@@ -1,5 +1,5 @@
 {
-  "_explication": "Verdicts attendus, contrôle par contrôle, pour chaque dossier d'exemple. Ils sont fixés d'après la loi, pas d'après la sortie de l'agent. « a_verifier_humain » désigne un écart que l'agent doit signaler sans trancher seul. Les contrôles absents de la liste ne sont pas notés. Un dossier hors champ (aucun traitement de données personnelles décrit) attend « non_applicable » partout.",
+  "_explication": "Verdicts attendus, contrôle par contrôle, pour chaque dossier d'exemple. Ils sont fixés d'après la loi, pas d'après la sortie de l'agent. « a_verifier_humain » désigne un écart que l'agent doit signaler sans trancher seul. Les contrôles absents de la liste ne sont pas notés. Un dossier hors champ (aucun traitement de données personnelles décrit) attend « non_applicable » partout. Le dossier carte-fidelite-mboa ne contient que la politique : ce qui ne se vérifie que dans le registre ou le formulaire (procédure en cas de violation, refus de figurer au fichier) attend « information_manquante », pas « ecart ».",
   "ecole-les-manguiers": {
     "CHP-01": "conforme",
     "FRM-01": "ecart",
@@ -100,5 +100,26 @@
     "DST-01": "non_applicable",
     "TRF-02": "non_applicable",
     "REG-01": "non_applicable"
+  },
+  "carte-fidelite-mboa": {
+    "CHP-01": "conforme",
+    "INF-01": "conforme",
+    "BAS-01": "conforme",
+    "FIN-01": "ecart",
+    "BAS-02": "a_verifier_humain",
+    "BAS-06": "ecart",
+    "BAS-07": "ecart",
+    "MIN-01": "ecart",
+    "MIN-02": "ecart",
+    "PRF-01": "a_verifier_humain",
+    "CON-01": "ecart",
+    "CON-04": "ecart",
+    "INF-04": "ecart",
+    "INF-05": "information_manquante",
+    "INF-07": "ecart",
+    "TRF-01": "ecart",
+    "DRT-01": "ecart",
+    "SEC-01": "ecart",
+    "SEC-05": "information_manquante"
   }
 }

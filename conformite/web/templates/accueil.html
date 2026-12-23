@@ -29,7 +29,8 @@
         {% elif l.analyse.statut != 'terminee' %}<span class="muted">{{ l.analyse.statut }} — {{ l.analyse.etape or '' }}</span>
         {% else %}<strong>{{ l.analyse.score }}</strong><br><span class="muted">{{ LIBELLES_CLASSEMENT.get(l.analyse.classement, '') }}</span>{% endif %}
       </td>
-      <td>{% if l.a_revoir %}<a href="/analyses/{{ l.analyse.id }}">{{ l.a_revoir }}</a>{% else %}—{% endif %}</td>
+      <td>{% if l.a_revoir %}<a href="/analyses/{{ l.analyse.id }}">{{ l.a_revoir }}</a>{% else %}—{% endif %}
+        {% if l.pieces %}<br><a class="muted" href="/analyses/{{ l.analyse.id }}?filtre=pieces">+ {{ l.pieces }} pièce(s) manquante(s)</a>{% endif %}</td>
       {% for code in grille.categories %}
         {% set case = l.cases.get(code) %}
         {% if case %}<td class="case n-{{ case[0] }}" title="{{ grille.categories[code] }}">{{ case[1] if case[1] else '✓' if case[0] == 'conforme' else '' }}</td>

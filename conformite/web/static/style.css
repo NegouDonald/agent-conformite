@@ -86,3 +86,6 @@ details summary { cursor: pointer; }
 pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #f3f4f6; padding: 10px; border-radius: 6px; max-height: 320px; overflow: auto; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 footer { text-align: center; color: var(--doux); font-size: 12px; padding: 30px 0; }
+
+/* Pièces à fournir : dossier incomplet, distinct des écarts */
+.carte.pieces { border-left: 4px solid #a38b00; margin-bottom: 16px; }

@@ -10,6 +10,11 @@ score = 100 × (1 − somme des poids des écarts / somme des poids des contrôl
 
 Après la revue humaine, c'est le verdict final qui compte ; un constat rejeté
 (faux positif) compte comme conforme.
+
+Pièces à fournir : un constat « information manquante » d'un contrôle qui a besoin d'un
+document non fourni (registre, formulaire, politique) est regroupé avec les autres sous
+« pièces à fournir ». Le score compte ces constats comme avant ; on affiche à part les
+points qu'ils retirent, pour distinguer « non conforme » de « dossier incomplet ».
 """
 
 from __future__ import annotations
@@ -46,6 +51,15 @@ class Score:
     en_attente_humain: int
 
 
+def _poids_et_perte(grille: Grille, c) -> tuple[float, float] | None:
+    """Poids du constat dans le score et poids perdu ; None s'il n'entre pas dans le calcul."""
+    v = verdict_effectif(c.statut, c.verdict, c.verdict_final)
+    if v in ("non_applicable", "a_verifier_humain"):
+        return None
+    poids = grille.poids(gravite_effective(c.statut, c.gravite, c.gravite_finale))
+    return poids, {"ecart": poids, "information_manquante": poids / 2}.get(v, 0.0)
+
+
 def calculer(grille: Grille, constats, hors_champ: bool = False) -> Score:
     if hors_champ:
         return Score(None, "hors_champ", 0, 0)
@@ -53,20 +67,15 @@ def calculer(grille: Grille, constats, hors_champ: bool = False) -> Score:
     critiques = attente = 0
     for c in constats:
         v = verdict_effectif(c.statut, c.verdict, c.verdict_final)
-        g = gravite_effective(c.statut, c.gravite, c.gravite_finale)
-        if v == "non_applicable":
-            continue
         if v == "a_verifier_humain":
             attente += 1
+        compte = _poids_et_perte(grille, c)
+        if compte is None:
             continue
-        poids = grille.poids(g)
-        total += poids
-        if v == "ecart":
-            perte += poids
-            if g == "critique":
-                critiques += 1
-        elif v == "information_manquante":
-            perte += poids / 2
+        total += compte[0]
+        perte += compte[1]
+        if v == "ecart" and gravite_effective(c.statut, c.gravite, c.gravite_finale) == "critique":
+            critiques += 1
     valeur = round(100 * (1 - perte / total), 1) if total else None
     if critiques:
         classement = "non_conforme"
@@ -84,6 +93,60 @@ def calculer(grille: Grille, constats, hors_champ: bool = False) -> Score:
 def score_analyse(grille: Grille, analyse) -> Score:
     """Score d'une analyse enregistrée (tient compte d'un dossier jugé hors champ)."""
     return calculer(grille, analyse.constats, hors_champ=bool((analyse.indicateurs or {}).get("hors_champ")))
+
+
+# --- Pièces à fournir ------------------------------------------------------------------------
+
+# Indicateur de l'analyse qui dit si chaque type de document a été fourni (instantané pris
+# au moment de l'analyse : un document ajouté au dossier ensuite ne change pas cette analyse).
+DOCUMENTS_ATTENDUS = {"registre": "registre_fourni", "formulaire": "formulaire_fourni", "politique": "politique_fourni"}
+
+
+def documents_non_fournis(indicateurs: dict | None) -> list[str]:
+    indicateurs = indicateurs or {}
+    return [d for d, cle in DOCUMENTS_ATTENDUS.items() if indicateurs.get(cle) is False]
+
+
+def pieces_du_constat(grille: Grille, c, non_fournis: list[str]) -> list[str]:
+    """Documents non fournis dont dépend ce constat, s'il est une information manquante."""
+    if not non_fournis or verdict_effectif(c.statut, c.verdict, c.verdict_final) != "information_manquante":
+        return []
+    return [d for d in grille.controle(c.controle_id).documents if d in non_fournis]
+
+
+@dataclass
+class PiecesAFournir:
+    documents: list[str]  # pièces non fournies dont dépend au moins un constat
+    constats: list  # (constat, pièces attendues), dans l'ordre de la file de revue
+    points: float  # points de score perdus à cause de ces constats
+
+    @property
+    def ids(self) -> set[int]:
+        return {c.id for c, _ in self.constats}
+
+    @property
+    def en_attente(self) -> list:
+        return [c for c, _ in self.constats if c.statut == "en_attente"]
+
+    def __bool__(self) -> bool:
+        return bool(self.constats)
+
+
+def pieces_a_fournir(grille: Grille, analyse) -> PiecesAFournir:
+    non_fournis = documents_non_fournis(analyse.indicateurs)
+    constats, documents, total, perte = [], [], 0.0, 0.0
+    for c in sorted(analyse.constats, key=lambda x: (x.priorite, x.controle_id)):
+        compte = _poids_et_perte(grille, c)
+        if compte is not None:
+            total += compte[0]
+        pieces = pieces_du_constat(grille, c, non_fournis)
+        if pieces:
+            constats.append((c, pieces))
+            perte += compte[1] if compte else 0.0
+            documents += [d for d in pieces if d not in documents]
+    documents.sort(key=list(DOCUMENTS_ATTENDUS).index)
+    points = round(100 * perte / total, 1) if total else 0.0
+    return PiecesAFournir(documents, constats, points)
 
 
 LIBELLES_CLASSEMENT = {

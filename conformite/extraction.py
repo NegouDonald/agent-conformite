@@ -14,7 +14,7 @@ import re
 from typing import Any
 
 from .controles import motifs as M
-from .controles.contexte import Contexte
+from .controles.contexte import NEGATION, Contexte
 from .llm import ClientLLM
 from .llm.prompts import formater_segments, prompt_extraction, schema_extraction
 from .referentiel import Grille
@@ -65,20 +65,45 @@ def _fusion(*valeurs: ValeurExtraite) -> ValeurExtraite:
     return resultat
 
 
+TITRES_DONNEES_REGISTRE = [r"donnees", r"categories de donnees", r"informations collectees"]
+
+
+def segments_donnees(ctx: Contexte) -> list[SegmentVue]:
+    """Liste des données collectées : rubriques « données » du registre et du formulaire, et
+    section « Quelles données ? » de la politique. Le reste de la politique est du texte libre
+    (« nous ne collectons pas de données de santé ») : on ne le lit pas pour cela."""
+    return ctx.section(TITRES_DONNEES_REGISTRE, ["registre", "formulaire"]) + ctx.section(M.TITRE_CATEGORIES, ["politique"])
+
+
+def donnee_listee(ctx: Contexte, motif: str | list[str]) -> Correspondance | None:
+    """Première mention de cette donnée dans la liste des données collectées. Dans la politique,
+    les phrases négatives (« aucune donnée de santé ») sont écartées."""
+    for corr in chercher(segments_donnees(ctx), motif):
+        if corr.segment.document_type != "politique" or not NEGATION.search(normaliser(corr.phrase)):
+            return corr
+    return None
+
+
+def sources_donnees(ctx: Contexte) -> list[str]:
+    """Où les données collectées ont été lues, pour le dire dans les constats."""
+    sources = ["champs du formulaire"] if ctx.champs else []
+    types = {s.document_type for s in segments_donnees(ctx)}
+    if ctx.champs:
+        types.discard("formulaire")
+    return sources + [t for t in ("registre", "formulaire", "politique") if t in types]
+
+
 def sensibles_detectees(ctx: Contexte) -> dict[str, Correspondance | None]:
-    """Données sensibles collectées : on regarde les champs du formulaire et les
-    rubriques « données » du registre, pas le texte libre de la politique
-    (« nous ne collectons pas de données de santé » ne doit pas déclencher d'alerte)."""
+    """Données sensibles collectées : champs du formulaire et listes de données (voir segments_donnees)."""
     trouvees: dict[str, Correspondance | None] = {}
     for categorie, motif in M.SENSIBLES.items():
         champs = ctx.champs_correspondants(motif)
         if champs:
             trouvees[categorie] = ctx.segment_du_champ(champs[0])
             continue
-        section = ctx.section([r"donnees", r"categories de donnees", r"informations collectees"], ["registre", "formulaire"])
-        corr = chercher(section, motif)
+        corr = donnee_listee(ctx, motif)
         if corr:
-            trouvees[categorie] = corr[0]
+            trouvees[categorie] = corr
     return trouvees
 
 
@@ -239,8 +264,11 @@ def extraire_avec_llm(
     ancres_valides = {s.ancre for s in ctx.segments}
     heuristique = extraire_heuristique(ctx)
     champs: dict[str, ValeurExtraite] = {}
+    recus = brut.get("champs") or {}
+    if isinstance(recus, list):  # format du schéma : [{nom, valeur, ancres}, …]
+        recus = {e.get("nom"): e for e in recus if isinstance(e, dict) and e.get("nom")}
     for nom in grille.schema_extraction["champs"]:
-        v = (brut.get("champs") or {}).get(nom) or {}
+        v = recus.get(nom) or {}
         valeur = v.get("valeur")
         if isinstance(valeur, list):
             valeur = [restaurer(x) for x in valeur if x]

@@ -18,7 +18,7 @@ from typing import Callable
 
 from rapidfuzz import fuzz
 
-from ..extraction import droits_mentionnes, sensibles_detectees, services_etrangers
+from ..extraction import donnee_listee, droits_mentionnes, segments_donnees, sensibles_detectees, services_etrangers, sources_donnees
 from ..referentiel import Controle
 from ..schemas import ConstatPropose, ExtraitDocument
 from ..texte import Correspondance, SegmentVue, apres_deux_points, chercher, compacter, contient, phrase_autour
@@ -81,8 +81,20 @@ def a_verifier(c, texte, preuve=None, confiance=0.5):
     return _constat(c, "a_verifier_humain", texte, preuve, confiance)
 
 
-def absent(c, quoi: str, types: list[str], confiance=0.7, preuve=None):
-    return ecart(c, f"Aucune mention {quoi} dans : {', '.join(types)}.", preuve, confiance)
+def absent(ctx, c, quoi: str, types: list[str], confiance=0.7, preuve=None):
+    """Constat d'absence. Il ne cite que les documents réellement lus. Si un document où
+    l'information se trouve d'habitude n'a pas été fourni, l'absence ne prouve rien :
+    information manquante, pas écart. Les annexes sont facultatives et ne comptent pas."""
+    lus = [t for t in types if ctx.a_document(t)]
+    non_fournis = [t for t in types if t != "annexes" and not ctx.a_document(t)]
+    if not lus:
+        return manquant(c, f"Impossible de vérifier la présence {quoi} : {', '.join(non_fournis or types)} non fourni(s).")
+    if non_fournis:
+        return manquant(
+            c, f"Aucune mention {quoi} dans : {', '.join(lus)}. À vérifier dans : {', '.join(non_fournis)} (non fourni).",
+            confiance=min(confiance, 0.6),
+        )
+    return ecart(c, f"Aucune mention {quoi} dans : {', '.join(lus)}.", preuve, confiance)
 
 
 def non_evalue(c: Controle) -> ConstatPropose:
@@ -157,7 +169,7 @@ def _frm03(ctx, c):
     p = ctx.premier(M.ANALYSE_RISQUE, ["registre", "annexes"])
     if p:
         return conforme(c, "Une évaluation des risques est mentionnée.", p, 0.8)
-    return absent(c, "d'une évaluation du risque", ["registre", "annexes"])
+    return absent(ctx, c, "d'une évaluation du risque", ["registre", "annexes"])
 
 
 @controle("FRM-04")
@@ -232,7 +244,7 @@ def _bas01(ctx, c):
     p = (chercher(section, BASES) or [None])[0] or ctx.premier(BASES, ["registre", "politique"])
     if p:
         return conforme(c, "Une base légale est indiquée.", p, 0.7)
-    return absent(c, "de base légale", ["registre", "politique"], 0.8)
+    return absent(ctx, c, "de base légale", ["registre", "politique"], 0.8)
 
 
 @controle("BAS-02")
@@ -283,7 +295,7 @@ def _bas05(ctx, c):
     p = ctx.premier(M.RETRAIT_CONSENTEMENT, INFO)
     if p:
         return conforme(c, "Les modalités de retrait du consentement sont indiquées.", p, 0.75)
-    return absent(c, "des modalités de retrait du consentement", INFO)
+    return absent(ctx, c, "des modalités de retrait du consentement", INFO)
 
 
 @controle("BAS-06")
@@ -303,44 +315,64 @@ def _bas07(ctx, c):
         return ecart(c, f"Consentement à la prospection pré-coché : « {precochee.libelle} ».", ctx.segment_du_champ(precochee), 0.9)
     if cases:
         return conforme(c, "Une case distincte et non pré-cochée recueille le consentement à la prospection.", ctx.segment_du_champ(cases[0]), 0.8)
-    p = ctx.premier(M.TIERS_PROSPECTION)
-    if p:
-        return ecart(c, "Communication à des tiers à des fins de prospection sans consentement distinct.", p, 0.75)
-    p = ctx.premier(M.PROSPECTION, ["formulaire", "politique"])
-    return ecart(c, "Prospection prévue sans recueil d'un consentement spécifique.", p, 0.65)
+    tiers = ctx.premier_affirmatif(M.TIERS_PROSPECTION)
+    propre = ctx.premier(M.PROSPECTION, ["formulaire", "politique"])
+    if tiers:
+        texte = "Données communiquées à des tiers pour leur propre prospection, sans consentement distinct."
+        if propre and propre.segment is not tiers.segment:
+            texte += f" La prospection directe ({propre.segment.ancre}) n'a pas non plus de consentement spécifique."
+        return ecart(c, texte, tiers, 0.75)
+    return ecart(c, "Prospection prévue sans recueil d'un consentement spécifique.", propre, 0.65)
 
 
 # --- MIN : minimisation et qualité ------------------------------------------------------
 
-def _champs_suspects(ctx):
+def _donnees_suspectes(ctx) -> list[tuple[str, Correspondance | None]]:
+    """Données dont la nécessité doit être justifiée, avec la preuve : champ du formulaire
+    ou liste des données collectées (registre, section « Quelles données ? » de la politique)."""
     trouves = []
     for nom, motif in M.CHAMPS_SUSPECTS.items():
         champs = ctx.champs_correspondants(motif)
         if champs:
-            trouves.append((nom, champs[0]))
+            trouves.append((nom, ctx.segment_du_champ(champs[0])))
+            continue
+        corr = donnee_listee(ctx, motif)
+        if corr:
+            trouves.append((nom, corr))
     return trouves
+
+
+def _donnees_connues(ctx) -> bool:
+    return bool(ctx.champs) or bool(segments_donnees(ctx))
+
+
+def _lues_dans(ctx) -> str:
+    return f"les données listées ({', '.join(sources_donnees(ctx))})"
 
 
 @controle("MIN-01")
 def _min01(ctx, c):
-    if not ctx.champs:
-        return manquant(c, "Aucun champ de formulaire lisible : impossible d'évaluer la minimisation.")
-    suspects = _champs_suspects(ctx)
+    if not _donnees_connues(ctx):
+        return manquant(c, "Ni champ de formulaire lisible, ni liste des données collectées : impossible d'évaluer la minimisation.")
+    suspects = _donnees_suspectes(ctx)
     if suspects:
         noms = ", ".join(n for n, _ in suspects)
-        return ecart(c, f"Champs dont la nécessité doit être justifiée par une finalité : {noms}.", ctx.segment_du_champ(suspects[0][1]), 0.5)
-    return conforme(c, "Aucun champ manifestement excessif détecté par les règles.", confiance=0.5)
+        preuve = next((p for _, p in suspects if p), None)
+        return ecart(c, f"Données dont la nécessité doit être justifiée par une finalité : {noms}.", preuve, 0.5)
+    return conforme(c, f"Aucune donnée manifestement excessive dans {_lues_dans(ctx)}.", confiance=0.5 if ctx.champs else 0.4)
 
 
 @controle("MIN-02")
 def _min02(ctx, c):
-    suspects = _champs_suspects(ctx)
-    sens = [k for k, v in sensibles_detectees(ctx).items()]
+    suspects = _donnees_suspectes(ctx)
+    sens = list(sensibles_detectees(ctx))
     if suspects or sens:
         noms = ", ".join([n for n, _ in suspects] + sens)
-        preuve = ctx.segment_du_champ(suspects[0][1]) if suspects else None
+        preuve = next((p for _, p in suspects if p), None)
         return ecart(c, f"Données collectées auprès de mineurs dont la nécessité n'est pas établie : {noms}.", preuve, 0.6)
-    return conforme(c, "Aucune donnée manifestement non nécessaire collectée auprès des mineurs.", confiance=0.5)
+    if not _donnees_connues(ctx):
+        return manquant(c, "Ni champ de formulaire lisible, ni liste des données collectées : impossible de vérifier les données des mineurs.")
+    return conforme(c, f"Aucune donnée manifestement non nécessaire collectée auprès des mineurs dans {_lues_dans(ctx)}.", confiance=0.5)
 
 
 @controle("MIN-03")
@@ -358,7 +390,7 @@ def _min04(ctx, c):
     p = ctx.premier(M.MISE_A_JOUR, ["politique", "registre"])
     if p:
         return conforme(c, "La mise à jour ou la correction des données est prévue.", p, 0.7)
-    return absent(c, "d'un moyen de mise à jour ou de correction des données", ["politique", "registre"], 0.6)
+    return absent(ctx, c, "d'un moyen de mise à jour ou de correction des données", ["politique", "registre"], 0.6)
 
 
 @controle("MIN-05")
@@ -373,7 +405,18 @@ def _min05(ctx, c):
                 ctx.segment_du_champ(champs[0]),
                 0.6,
             )
-    return conforme(c, "Aucun critère discriminant collecté.", confiance=0.7)
+        corr = donnee_listee(ctx, motif)
+        if corr:
+            return a_verifier(
+                c,
+                "La liste des données collectées comprend un critère que l'art. 17 interdit de prendre en compte : "
+                "vérifier qu'il n'influence aucune décision.",
+                corr,
+                0.6,
+            )
+    if not _donnees_connues(ctx):
+        return manquant(c, "Ni champ de formulaire lisible, ni liste des données collectées : impossible de vérifier les critères collectés.")
+    return conforme(c, f"Aucun critère discriminant dans {_lues_dans(ctx)}.", confiance=0.7 if ctx.champs else 0.6)
 
 
 # --- SEN : données sensibles --------------------------------------------------------------
@@ -389,7 +432,9 @@ def _sen01(ctx, c):
             preuve,
             0.8,
         )
-    return conforme(c, "Aucune donnée sensible dans les champs du formulaire ni dans les catégories de données du registre.", confiance=0.65)
+    if not _donnees_connues(ctx):
+        return manquant(c, "Ni champ de formulaire lisible, ni liste des données collectées : impossible de vérifier la présence de données sensibles.")
+    return conforme(c, f"Aucune donnée sensible dans {_lues_dans(ctx)}.", confiance=0.65 if ctx.champs else 0.55)
 
 
 @controle("SEN-02")
@@ -430,7 +475,7 @@ def _con01(ctx, c):
     durees = _durees(ctx, DOCS)
     if durees:
         return conforme(c, "Une durée de conservation chiffrée est indiquée.", durees[0][1], 0.75)
-    return absent(c, "de durée de conservation", ["registre", "politique"], 0.8)
+    return absent(ctx, c, "de durée de conservation", ["registre", "politique"], 0.8)
 
 
 @controle("CON-02")
@@ -504,7 +549,7 @@ def _inf02(ctx, c):
 def _inf03(ctx, c):
     section = ctx.section(M.TITRE_DESTINATAIRES, ["politique"])
     if not section:
-        return absent(c, "des destinataires", ["politique"], 0.7)
+        return absent(ctx, c, "des destinataires", ["politique"], 0.7)
     vagues = chercher(section, M.DESTINATAIRES_VAGUES)
     if vagues:
         return ecart(c, "Destinataires désignés de façon vague.", vagues[0], 0.7)
@@ -531,7 +576,7 @@ def _inf05(ctx, c):
     p = ctx.premier(M.REFUS_FICHIER, INFO)
     if p:
         return conforme(c, "La possibilité de refuser de figurer au fichier est indiquée.", p, 0.8)
-    return absent(c, "de la possibilité de refuser de figurer au fichier", INFO, 0.8)
+    return absent(ctx, c, "de la possibilité de refuser de figurer au fichier", INFO, 0.8)
 
 
 @controle("INF-06")
@@ -542,7 +587,7 @@ def _inf06(ctx, c):
     vague = ctx.premier(M.DUREE_VAGUE, ["politique"])
     if vague:
         return conforme(c, "Une durée est annoncée mais reste indéterminée : voir CON-01.", vague, 0.5)
-    return absent(c, "de la durée de conservation", ["politique"], 0.8)
+    return absent(ctx, c, "de la durée de conservation", ["politique"], 0.8)
 
 
 @controle("INF-07")
@@ -585,7 +630,7 @@ def _drt01(ctx, c):
     canal = (chercher(section, [M.CANAL_DROITS]) or [None])[0] or ctx.premier([M.CANAL_DROITS], ["politique"])
     if canal:
         return conforme(c, "Un canal permet d'exercer ses droits.", canal, 0.7)
-    return absent(c, "d'un canal pour exercer ses droits (e-mail, adresse)", ["politique"], 0.75)
+    return absent(ctx, c, "d'un canal pour exercer ses droits (e-mail, adresse)", ["politique"], 0.75)
 
 
 @controle("DRT-02")
@@ -602,7 +647,7 @@ def _simple(motifs_, types, ok_texte, ko_quoi, conf=0.7):
         p = ctx.premier(motifs_, types)
         if p:
             return conforme(c, ok_texte, p, conf)
-        return absent(c, ko_quoi, types, conf)
+        return absent(ctx, c, ko_quoi, types, conf)
 
     return regle
 
@@ -697,7 +742,7 @@ def _sec01(ctx, c):
         return ecart(c, "Formule de sécurité générale sans mesure concrète.", vague, 0.75)
     if presentes:
         return ecart(c, f"Mesures de sécurité insuffisamment décrites (seulement : {', '.join(presentes)}).", trouvees[presentes[0]], 0.55)
-    return absent(c, "de mesures de sécurité", DOCS, 0.8)
+    return absent(ctx, c, "de mesures de sécurité", DOCS, 0.8)
 
 
 controle("SEC-02")(_simple(M.HABILITATION, DOCS, "Les accès sont limités aux personnes habilitées.", "de gestion des habilitations ou d'engagement de confidentialité", 0.65))
@@ -709,7 +754,7 @@ controle("SEC-04")(_simple(M.SAUVEGARDE, DOCS, "Des sauvegardes sont prévues.",
 def _sec05(ctx, c):
     violation = ctx.chercher(M.VIOLATION, DOCS)
     if not violation:
-        return absent(c, "de procédure en cas de violation de données", DOCS, 0.8)
+        return absent(ctx, c, "de procédure en cas de violation de données", DOCS, 0.8)
     # La procédure tient souvent en plusieurs phrases : on lit aussi les segments qui suivent.
     segs = []
     for x in violation:

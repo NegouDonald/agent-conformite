@@ -167,11 +167,55 @@ def _noeuds(n):
 def test_schemas_conformes_a_la_sortie_structuree(nom):
     original = {"evaluation": SCHEMA_EVALUATION, "extraction": schema_extraction(charger_grille()),
                 "contre_lecture": SCHEMA_CONTRE_LECTURE}[nom]
-    for noeud in _noeuds(schema_sortie_structuree(original)):
+    noeuds = list(_noeuds(schema_sortie_structuree(original)))
+    for noeud in noeuds:
         if noeud.get("type") == "object":
             assert noeud.get("additionalProperties") is False
         assert not isinstance(noeud.get("type"), list)
         assert not {"minimum", "maximum", "minLength", "maxLength"} & set(noeud)
+    # L'API refuse au-delà de 16 paramètres à union (anyOf ou liste de types) : erreur 400 constatée
+    # sur l'extraction, qui en avait 20.
+    assert sum(1 for n in noeuds if "anyOf" in n) <= 16
+
+
+def test_prompt_evaluation_signale_les_pieces_non_fournies():
+    from conformite.llm.prompts import SYSTEME_COMMUN, prompt_evaluation
+    from conformite.referentiel import charger_loi
+
+    controles, loi = [charger_grille().controle("SEC-05")], charger_loi()
+    _, avec = prompt_evaluation(controles, loi, "{}", "[POL-p1-§1] Texte", non_fournis=["registre", "formulaire"])
+    assert "DOCUMENTS NON FOURNIS : registre, formulaire" in avec and "information_manquante" in avec
+    _, sans = prompt_evaluation(controles, loi, "{}", "[POL-p1-§1] Texte")
+    assert "NON FOURNIS" not in sans
+    assert "sans l'ancre" in SYSTEME_COMMUN  # l'ancre va dans « localisation », pas dans le passage
+
+
+def test_extraction_au_format_liste():
+    """L'extraction répond par une liste {nom, valeur, ancres} : un champ inconnu est ignoré,
+    une ancre inexistante écartée, un champ absent repris de l'heuristique."""
+    from conformite.controles.contexte import Contexte
+    from conformite.extraction import extraire_avec_llm
+    from conformite.llm.base import ClientLLM
+    from conformite.texte import SegmentVue
+
+    class Reponse:
+        nom, modele = "faux", "faux-1"
+
+        def generer_json(self, systeme, utilisateur, schema, nom_outil):
+            assert "CHAMPS DE LA FICHE" in utilisateur and "- finalites :" in utilisateur
+            return {"champs": [
+                {"nom": "finalites", "valeur": ["Gérer la carte de fidélité"], "ancres": ["POL-p1-§2", "POL-p9-§9"]},
+                {"nom": "champ_invente", "valeur": ["x"], "ancres": []},
+                {"nom": "destinataires", "valeur": [], "ancres": []},
+            ], "contradictions": []}
+
+    segs = [SegmentVue(ancre="POL-p1-§1", document_type="politique", texte="Finalités", genre="titre"),
+            SegmentVue(ancre="POL-p1-§2", document_type="politique", texte="Gérer la carte de fidélité.")]
+    fiche = extraire_avec_llm(ClientLLM(Reponse()), charger_grille(), Contexte(segments=segs), {}, lambda t: t)
+    assert fiche.champs["finalites"].valeur == ["Gérer la carte de fidélité"]
+    assert fiche.champs["finalites"].ancres == ["POL-p1-§2"]
+    assert "champ_invente" not in fiche.champs
+    assert set(fiche.champs) == set(charger_grille().schema_extraction["champs"])
 
 
 def test_schema_adapte_sans_modifier_l_original():

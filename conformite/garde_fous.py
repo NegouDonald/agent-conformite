@@ -5,7 +5,10 @@
 | article_existant   | chaque article cité existe dans le texte de la loi, alinéa compris    |
 | article_pertinent  | l'article cité fait partie des articles du contrôle                   |
 | bonne_pratique     | un contrôle de bonne pratique ne cite aucun article comme obligation  |
-| extrait_reel       | le passage cité se retrouve dans le document (similarité ≥ seuil)     |
+| extrait_reel       | le passage cité se retrouve dans le document (similarité ≥ seuil) ;   |
+|                    | une ancre recopiée en tête du passage (« [POL-p1-§8] … ») est retirée |
+| piece_manquante    | un écart d'absence devient « information manquante » quand les règles |
+|                    | jugent l'information invérifiable faute d'un document non fourni      |
 | point_delicat      | les écarts des contrôles « verdict_par_defaut » vont à l'humain       |
 | confiance          | une confiance faible fait remonter le constat dans la file de revue   |
 | double_lecture     | les écarts critiques sont relus par un second appel (mode LLM)        |
@@ -15,14 +18,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import re
+
 from rapidfuzz import fuzz
 
 from .controles.contexte import Contexte
+from .controles.regles import evaluer_par_regle
 from .referentiel import Controle, Loi, numero_article
 from .schemas import ConstatPropose, ResultatGardeFou
 from .texte import compacter
 
 PRIORITE_PAR_GRAVITE = {"critique": 1, "majeure": 3, "mineure": 5}
+# Ancre recopiée par le modèle en tête de sa citation : « [POL-p1-§8] Améliorer nos services. »
+ANCRE_EN_TETE = re.compile(r"^\s*\[?([A-Z]{3}-p\d+-§\d+)\]?\s*[:—–-]?\s*")
 
 
 @dataclass
@@ -78,6 +86,10 @@ def _verifier_extrait(constat: ConstatPropose, ctx: Contexte, seuil: float) -> t
     ex = constat.extrait_document
     if not ex.passage:
         return ResultatGardeFou(nom="extrait_reel", ok=True, detail="Constat d'absence : pas de passage à vérifier."), True
+    en_tete = ANCRE_EN_TETE.match(ex.passage)
+    if en_tete and ex.passage[en_tete.end():].strip():
+        ex.passage = ex.passage[en_tete.end():].strip()
+        ex.localisation = ex.localisation or en_tete.group(1)
     passage = compacter(ex.passage)
     ancre = (ex.localisation or "").strip("[] ")
     candidats = []
@@ -101,6 +113,23 @@ def _verifier_extrait(constat: ConstatPropose, ctx: Contexte, seuil: float) -> t
     return ResultatGardeFou(nom="extrait_reel", ok=False, detail=f"Passage introuvable dans le document (meilleure similarité {meilleur:.0f} %)."), False
 
 
+def _verifier_piece(constat: ConstatPropose, controle: Controle, ctx: Contexte) -> ResultatGardeFou | None:
+    """Un écart d'absence (sans passage) n'est pas établi si les règles jugent l'information
+    invérifiable parce qu'un document où elle se trouve d'habitude n'a pas été fourni.
+    Les règles le savent déjà (regles.absent) ; ce garde-fou l'impose aussi au modèle."""
+    if constat.verdict != "ecart" or constat.extrait_document.passage or controle.id == "REG-01":
+        return None  # REG-01 : l'absence du registre est elle-même l'écart
+    non_fournis = [d for d in controle.documents if d != "annexes" and not ctx.a_document(d)]
+    if not non_fournis or evaluer_par_regle(ctx, controle).verdict != "information_manquante":
+        return None
+    constat.verdict = "information_manquante"
+    constat.constat += f" [Pièce non fournie : {', '.join(non_fournis)} ; l'absence ne prouve pas l'écart.]"
+    return ResultatGardeFou(
+        nom="piece_manquante", ok=False,
+        detail=f"Écart d'absence ramené à « information manquante » : {', '.join(non_fournis)} non fourni(s).",
+    )
+
+
 def verifier(
     constat: ConstatPropose,
     controle: Controle,
@@ -116,6 +145,9 @@ def verifier(
     if not citation_ok and constat.verdict == "ecart":
         constat.verdict = "a_verifier_humain"
         constat.constat += " [Citation non vérifiée : à contrôler.]"
+    piece = _verifier_piece(constat, controle, ctx)
+    if piece is not None:
+        resultats.append(piece)
 
     if controle.verdict_par_defaut and constat.verdict == "ecart":
         constat.verdict = controle.verdict_par_defaut

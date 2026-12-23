@@ -33,7 +33,7 @@
 <div class="muted">Loi n° 2024/017 du 23 décembre 2024 relative à la protection des données à caractère personnel au Cameroun</div>
 
 {% if est_brouillon %}
-<div class="filigrane">BROUILLON — ce rapport n'a pas été validé par un référent juridique{% if attente %} ; {{ attente|length }} constat(s) attendent une décision{% endif %}.</div>
+<div class="filigrane">BROUILLON — ce rapport n'a pas été validé par un référent juridique{% if nb_en_attente %} ; {{ nb_en_attente }} constat(s) attendent une décision{% endif %}.</div>
 {% else %}
 <div class="valide">Rapport validé par un référent juridique.</div>
 {% endif %}
@@ -57,8 +57,12 @@
   <div><strong>{{ classement }}</strong>{% if est_brouillon %} <span class="muted">(provisoire)</span>{% endif %}<br>
     <span class="muted">{{ ecarts|length }} écart(s) validé(s) · {{ attente|length }} proposé(s) en attente de revue ·
     {{ score.ecarts_critiques }} écart(s) critique(s) pris en compte · {{ conformes|length }} contrôle(s) conforme(s) ·
-    {{ non_applicables|length }} non applicable(s)</span></div>
+    {{ non_applicables|length }} non applicable(s){% if pieces %} · {{ a_fournir|length }} contrôle(s) en attente de pièces{% endif %}</span></div>
 </div>
+{% if pieces and score.valeur is not none %}
+<p>Points perdus : <strong>{{ '%.1f'|format(100 - score.valeur - pieces.points) }}</strong> pour les écarts relevés dans les pièces fournies,
+  <strong>{{ '%.1f'|format(pieces.points) }}</strong> faute de pièces ({{ pieces.documents|join(', ') }}) : voir « Pièces à fournir ».</p>
+{% endif %}
 <p class="muted">Score = 100 × (1 − poids des écarts / poids des contrôles applicables) ; critique = 10, majeure = 5, mineure = 2 ; une information manquante compte pour moitié. Un écart critique suffit à classer le traitement « non conforme ».</p>
 
 {% macro carte(e, propose=False) %}
@@ -82,6 +86,17 @@
 <h2>Écarts proposés, en attente de revue humaine</h2>
 <p class="muted">Ces constats n'ont pas encore été validés. Ils figurent ici pour que le brouillon soit complet.</p>
 {% for e in attente %}{{ carte(e, True) }}{% endfor %}
+{% endif %}
+
+{% if a_fournir %}
+<h2>Pièces à fournir : {{ pieces.documents|join(', ') }}</h2>
+<p>Ces contrôles n'ont pas pu être évalués parce qu'une pièce manque au dossier. Ils comptent comme « information manquante »
+  (moitié du poids d'un écart) et retirent {{ '%.1f'|format(pieces.points) }} point(s) au score. Ils seront évalués quand la pièce sera fournie.</p>
+<table>
+  <tr><th>Contrôle</th><th>Pièce attendue</th><th>Constat</th><th>Revue</th></tr>
+  {% for e in a_fournir %}<tr><td>{{ e.controle_id }} — {{ e.intitule }} <span class="muted">({{ e.gravite }})</span></td><td>{{ e.pieces|join(' ou ') }}</td>
+    <td>{{ e.constat }}</td><td>{{ 'confirmé' if e.statut != 'en_attente' else 'à confirmer' }}</td></tr>{% endfor %}
+</table>
 {% endif %}
 
 <h2>Contrôles conformes</h2>

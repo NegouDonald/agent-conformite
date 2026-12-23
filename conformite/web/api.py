@@ -168,6 +168,15 @@ def decider(
     return {"constats_decides": nombre, "constat": json_constat(constat), "score": constat.analyse.score}
 
 
+@routeur.post("/analyses/{analyse_id}/pieces-manquantes")
+def confirmer_pieces_manquantes(analyse_id: int, utilisateur: Utilisateur = Depends(utilisateur_api), s: Session = Depends(session_db)):
+    """Valide en une fois les constats « information manquante » dus à une pièce non fournie."""
+    a = obtenir(s, Analyse, analyse_id)
+    nombre = _metier(services.confirmer_pieces_manquantes, s, a, s.merge(utilisateur))
+    s.refresh(a)
+    return {"constats_decides": nombre, "analyse": json_analyse(a)}
+
+
 @routeur.post("/analyses/{analyse_id}/validation")
 def valider_rapport(analyse_id: int, utilisateur: Utilisateur = Depends(utilisateur_api), s: Session = Depends(session_db)):
     a = obtenir(s, Analyse, analyse_id)

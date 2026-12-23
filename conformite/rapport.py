@@ -4,6 +4,8 @@ Le rapport est construit à partir des décisions humaines :
 - les écarts listés sont ceux que l'humain a validés ou modifiés ;
 - tant que des constats attendent une décision, le rapport est marqué « BROUILLON »
   et ces constats apparaissent dans une section à part ;
+- les contrôles impossibles à évaluer faute d'une pièce (registre, formulaire…) sont
+  regroupés sous « Pièces à fournir », avec les points de score qu'ils retirent ;
 - le rapport porte l'identifiant de l'analyse, l'empreinte de chaque document
   et l'empreinte de tête du journal : il est vérifiable.
 """
@@ -19,7 +21,7 @@ from sqlalchemy.orm import Session
 from .journal import tete, verifier_chaine
 from .modeles import Analyse
 from .referentiel import charger_grille, charger_loi
-from .score import LIBELLES_CLASSEMENT, gravite_effective, score_analyse, verdict_effectif
+from .score import LIBELLES_CLASSEMENT, gravite_effective, pieces_a_fournir, score_analyse, verdict_effectif
 from .services import constats_a_revoir
 
 GABARITS = Path(__file__).parent / "web" / "templates"
@@ -45,7 +47,9 @@ def _env() -> Environment:
 def donnees_rapport(s: Session, analyse: Analyse) -> dict:
     grille, loi = charger_grille(), charger_loi()
     dossier = analyse.dossier
-    ecarts, attente, conformes, non_applicables = [], [], [], []
+    ecarts, attente, conformes, non_applicables, a_fournir = [], [], [], [], []
+    pieces = pieces_a_fournir(grille, analyse)
+    pieces_par_constat = {c.id: docs for c, docs in pieces.constats}
     for c in analyse.constats:
         ctl = grille.controle(c.controle_id)
         v = verdict_effectif(c.statut, c.verdict, c.verdict_final)
@@ -60,7 +64,10 @@ def donnees_rapport(s: Session, analyse: Analyse) -> dict:
             "statut": c.statut, "sanctions": ctl.sanctions, "source": c.source,
             "decision": c.decisions[-1] if c.decisions else None,
         }
-        if v == "non_applicable":
+        if c.id in pieces_par_constat:
+            ligne["pieces"] = pieces_par_constat[c.id]
+            a_fournir.append(ligne)
+        elif v == "non_applicable":
             non_applicables.append(ligne)
         elif c.statut == "en_attente" and v in ("ecart", "a_verifier_humain", "information_manquante"):
             attente.append(ligne)
@@ -71,11 +78,14 @@ def donnees_rapport(s: Session, analyse: Analyse) -> dict:
     tri = lambda l: (ORDRE_GRAVITE.get(l["gravite"], 9), l["controle_id"])
     ecarts.sort(key=tri)
     attente.sort(key=tri)
+    a_fournir.sort(key=tri)
     score = score_analyse(grille, analyse)
     chaine = verifier_chaine(s, dossier.id)
     return {
         "dossier": dossier, "analyse": analyse, "grille_version": grille.version,
         "est_brouillon": analyse.statut_rapport != "valide" or bool(constats_a_revoir(analyse)),
+        "nb_en_attente": len(constats_a_revoir(analyse)),
+        "pieces": pieces, "a_fournir": a_fournir,
         "score": score, "classement": LIBELLES_CLASSEMENT.get(score.classement, score.classement),
         "ecarts": ecarts, "attente": attente, "conformes": conformes, "non_applicables": non_applicables,
         "documents": dossier.documents, "tete_journal": tete(s, dossier.id), "chaine": chaine,
@@ -109,6 +119,9 @@ def rapport_json(s: Session, analyse: Analyse) -> dict:
         "brouillon": d["est_brouillon"],
         "score": d["score"].valeur, "classement": d["score"].classement,
         "ecarts": nettoyer(d["ecarts"]), "en_attente_de_revue": nettoyer(d["attente"]),
+        "pieces_a_fournir": {
+            "documents": d["pieces"].documents, "points_perdus": d["pieces"].points, "controles": nettoyer(d["a_fournir"]),
+        },
         "nb_conformes": len(d["conformes"]), "nb_non_applicables": len(d["non_applicables"]),
         "documents": [{"nom": x.nom_fichier, "type": x.type, "sha256": x.sha256} for x in d["documents"]],
         "journal": {"tete": d["tete_journal"], "chaine_valide": d["chaine"]["valide"]},

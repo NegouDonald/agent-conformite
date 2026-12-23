@@ -52,6 +52,11 @@ MINEURS = [
     r"moins de (18|dix-huit) ans",
     r"\b(collegiens?|lyceens?|ecoliers?)\b",
     r"\bvotre enfant\b|\benfants? (inscrits?|scolarises?|mineurs?)",
+    # Âge minimal inférieur à 18 ans : « ouverte à toute personne âgée de 16 ans révolus ».
+    # On exige « âgé(e) de » ou « révolus » pour ne pas confondre avec une durée (« conservées 5 ans »).
+    r"\bagee?s? (de |d'au moins |de plus de |d'au minimum )?([1-9]|1[0-7]) ans\b",
+    r"\b(des|a partir de|avoir|ayant) ([1-9]|1[0-7]) ans revolus\b",
+    r"\bage minim(um|al)\b.{0,20}\b([1-9]|1[0-7]) ans\b",
 ]
 CONSENTEMENT_PARENTAL = [
     r"(consentement|autorisation|accord|signature)s? (des?|du) (parents?|pere|mere|tuteur|tutrice|representant legal)",
@@ -69,9 +74,11 @@ PROSPECTION = [
     r"sms (promotionnels?|publicitaires?)",
     r"publicites?",
 ]
+# « communiquées à nos partenaires commerciaux (banques, opérateurs téléphoniques) afin qu'ils vous
+# adressent leurs propres offres » : la finalité peut venir loin après le mot « partenaires ».
 TIERS_PROSPECTION = [
-    r"(partenaires?|tiers).{0,80}(offres|prospection|commerciales?|marketing|publicit)",
-    r"\b(ceder|vendre|louer|transmettre|communiquer)\b.{0,50}(a nos |aux |a des )?(partenaires|tiers)",
+    r"(partenaires?|tiers).{0,150}(offres|prospection|commerciales?|marketing|publicit)",
+    r"\b(ceder|cedees?|vendre|vendues?|louer|louees?|transmettre|communiquer)\b.{0,50}(a nos |aux |a des )?(partenaires|tiers)",
 ]
 DESINSCRIPTION = [r"desinscri", r"desabonn", r"\bstop\b", r"(vous )?opposer.{0,60}(prospection|newsletter|offres)", r"lien de desinscription"]
 

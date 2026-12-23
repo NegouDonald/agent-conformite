@@ -105,7 +105,7 @@ Préparer avant : serveur lancé, base vide, `lot.zip` créé (`python -m confor
 | 3:30 | Rejeter un constat avec le motif « faux positif » | « Un motif est obligatoire. Les rejets servent à mesurer la précision de l'agent. » Montrer que le score change. |
 | 4:00 | **Journal** du dossier | « Chaque étape et chaque décision sont chaînées par empreinte. Modifier une ligne en base casse la chaîne. » |
 | 4:30 | **Rapport** PDF | « Brouillon tant que tout n'est pas revu. Il porte les empreintes des documents. » |
-| 5:00 | **Import par lot** → `lot.zip` → tableau de bord | « Le passage à l'échelle : quatre dossiers d'un coup, une matrice qui montre où sont les problèmes. La boutique est à 100 : l'agent ne crie pas au loup. Le rapport technique est classé hors champ : l'agent ne note pas ce qui n'est pas un traitement de données. » |
+| 5:00 | **Import par lot** → `lot.zip` → tableau de bord | « Le passage à l'échelle : cinq dossiers d'un coup, une matrice qui montre où sont les problèmes. La boutique est à 100 : l'agent ne crie pas au loup. Le rapport technique est classé hors champ : l'agent ne note pas ce qui n'est pas un traitement de données. La carte de fidélité n'a que sa politique : l'agent sépare ce qu'il a trouvé de ce qu'il n'a pas pu lire (« pièces à fournir »). » |
 | 6:00 | Conclure | « L'agent propose, le code vérifie, l'humain décide. » |
 
 ---
