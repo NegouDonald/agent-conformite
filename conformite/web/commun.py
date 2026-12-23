@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from ..db import nouvelle_session
 from ..modeles import Analyse, Constat, Document, Dossier, Utilisateur
 from ..referentiel import charger_grille
+from ..schemas import LIBELLES_DOCUMENT
 from ..score import LIBELLES_CLASSEMENT, pieces_a_fournir
-from ..services import utilisateur_par_defaut
+from ..services import avertissements_document, utilisateur_par_defaut
 
 LIBELLES_VERDICT = {
     "conforme": "Conforme",
@@ -66,7 +67,8 @@ def tous_utilisateurs(s: Session) -> list[Utilisateur]:
 def json_document(d: Document) -> dict:
     return {
         "id": d.id, "type": d.type, "nom_fichier": d.nom_fichier, "sha256": d.sha256, "taille": d.taille,
-        "segments": len(d.segments), "avertissements": (d.meta or {}).get("avertissements", []),
+        "type_origine": (d.meta or {}).get("type_origine"),
+        "segments": len(d.segments), "avertissements": avertissements_document(d),
         "champs_formulaire": len((d.meta or {}).get("champs", [])),
     }
 
@@ -135,4 +137,5 @@ def libelles() -> dict:
     return {
         "LIBELLES_VERDICT": LIBELLES_VERDICT, "LIBELLES_STATUT": LIBELLES_STATUT, "LIBELLES_ROLE": LIBELLES_ROLE,
         "LIBELLES_SOURCE": LIBELLES_SOURCE, "LIBELLES_NATURE": LIBELLES_NATURE, "LIBELLES_CLASSEMENT": LIBELLES_CLASSEMENT,
+        "LIBELLES_DOCUMENT": LIBELLES_DOCUMENT,
     }

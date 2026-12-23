@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 from .. import rapport, services
 from ..journal import entrees, verifier_chaine
 from ..llm import ErreurLLM
-from ..modeles import Analyse, Constat, Dossier, Utilisateur
+from ..modeles import Analyse, Constat, Document, Dossier, Utilisateur
 from ..referentiel import charger_grille, charger_loi
-from ..schemas import DecisionEntree, DossierEntree
+from ..schemas import DecisionEntree, DossierEntree, TypeDocumentEntree
 from .commun import (
     json_analyse,
     json_constat,
@@ -92,6 +92,16 @@ async def deposer_document(
     dossier = obtenir(s, Dossier, dossier_id)
     contenu = await fichier.read()
     return json_document(_metier(services.ajouter_document, s, dossier, fichier.filename or "document", contenu, type or None))
+
+
+@routeur.post("/documents/{document_id}/type")
+def changer_type_document(
+    document_id: int, entree: TypeDocumentEntree,
+    s: Session = Depends(session_db), u: Utilisateur = Depends(utilisateur_api),
+):
+    """Corrige le type d'un document déposé (en-tête X-Utilisateur). Relancer ensuite l'analyse."""
+    doc = obtenir(s, Document, document_id)
+    return json_document(_metier(services.changer_type_document, s, doc, entree.type, u))
 
 
 @routeur.post("/dossiers/{dossier_id}/analyses", status_code=202)

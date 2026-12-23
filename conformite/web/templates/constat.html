@@ -16,11 +16,12 @@
   <div class="carte">
     <h3>1. Extrait du document</h3>
     {% if voisins %}
-      <p class="muted">{{ document.type }} · {{ document.nom_fichier }}</p>
+      <p class="muted">{{ LIBELLES_DOCUMENT[document.type] }} · {{ document.nom_fichier }}</p>
+      {% if cite.ancre != c.ancre %}<p class="muted">Cité sous l'ancre {{ c.ancre }} : le type du document a changé depuis cette analyse.</p>{% endif %}
       <div class="extrait">
       {% for seg in voisins %}
-        <p class="{{ 'cite' if seg.ancre == c.ancre else '' }}"><span class="ancre">[{{ seg.ancre }}]</span>
-          {% if seg.ancre == c.ancre %}{{ m.surligner(seg.texte, c.passage) }}{% else %}{{ seg.texte }}{% endif %}</p>
+        <p class="{{ 'cite' if seg.id == cite.id else '' }}"><span class="ancre">[{{ seg.ancre }}]</span>
+          {% if seg.id == cite.id %}{{ m.surligner(seg.texte, c.passage) }}{% else %}{{ seg.texte }}{% endif %}</p>
       {% endfor %}
       </div>
     {% elif c.verdict in ('ecart', 'a_verifier_humain', 'information_manquante') %}

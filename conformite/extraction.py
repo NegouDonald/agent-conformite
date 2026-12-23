@@ -203,6 +203,33 @@ def evaluer_pertinence(ctx: Contexte) -> dict[str, Any]:
     }
 
 
+def deviner_type_contenu(segments: list[tuple[str, str]], champs: list[dict]) -> str | None:
+    """Type d'un document d'après son contenu, quand le nom du fichier ne dit rien.
+
+    `segments` : (genre, texte) ; `champs` : champs de formulaire lus (libelle, nom).
+    Une page web mêle souvent les deux : une politique avec un petit formulaire « exercer mes
+    droits », ou un formulaire avec sa mention d'information. Règle :
+    - un titre de politique et au moins POLITIQUE_THEMES_SURS thèmes de la protection des données
+      → politique, même s'il y a quelques champs ;
+    - sinon, au moins un champ qui collecte une donnée personnelle → formulaire ;
+    - sinon, un titre de politique et au moins PERTINENCE_THEMES_MIN thèmes → politique ;
+    - sinon None (le document reste une annexe).
+    """
+    titre = any(genre == "titre" and contient(texte, M.TITRE_POLITIQUE) for genre, texte in segments)
+    themes = sum(1 for motif in M.PERTINENCE.values() if any(contient(texte, motif) for _, texte in segments))
+    champs_perso = [
+        c for c in champs
+        if re.search(M.CHAMP_DONNEE_PERSONNELLE, normaliser(f"{c.get('libelle') or ''} {c.get('nom') or ''}"))
+    ]
+    if titre and themes >= M.POLITIQUE_THEMES_SURS:
+        return "politique"
+    if champs_perso:
+        return "formulaire"
+    if titre and themes >= M.PERTINENCE_THEMES_MIN:
+        return "politique"
+    return None
+
+
 def calculer_indicateurs(ctx: Contexte) -> dict[str, Any]:
     """Faits qui décident de l'application des contrôles (champ « condition » de la grille)."""
     sens = sensibles_detectees(ctx)

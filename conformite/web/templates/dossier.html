@@ -14,9 +14,16 @@
       <tbody>
       {% for d in dossier.documents %}
         <tr>
-          <td>{{ d.type }}</td>
+          <td>{{ LIBELLES_DOCUMENT[d.type] }}
+            <form method="post" action="/documents/{{ d.id }}/type" class="changer-type">
+              <select name="type" aria-label="Nouveau type de {{ d.nom_fichier }}">
+                {% for t, lib in LIBELLES_DOCUMENT.items() %}<option value="{{ t }}"{% if t == d.type %} selected{% endif %}>{{ lib }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="secondaire">Changer le type</button>
+            </form>
+          </td>
           <td>{{ d.nom_fichier }}
-            {% for a in (d.meta or {}).get('avertissements', []) %}<br><span class="muted">⚠ {{ a }}</span>{% endfor %}
+            {% for a in avertissements.get(d.id, []) %}<br><span class="avert-doc">⚠ {{ a }}</span>{% endfor %}
             {% if (d.meta or {}).get('champs') %}<br><span class="muted">{{ d.meta['champs']|length }} champ(s) de formulaire</span>{% endif %}
           </td>
           <td>{{ d.segments|length }}</td>

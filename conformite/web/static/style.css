@@ -79,6 +79,10 @@ label { display: block; font-size: 13px; color: var(--doux); margin: 10px 0 4px;
 .ancre { font-family: ui-monospace, monospace; font-size: 12px; color: var(--doux); }
 .article { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 8px 0; font-size: 14px; }
 .muted { color: var(--doux); font-size: 13px; }
+.avert-doc { color: #7a4d00; font-size: 13px; }
+form.changer-type { display: flex; gap: 6px; margin-top: 6px; }
+form.changer-type select { width: auto; padding: 3px 6px; font-size: 13px; }
+form.changer-type button { padding: 3px 10px; font-size: 13px; }
 .ok-ko { font-family: ui-monospace, monospace; font-size: 13px; }
 .progression { height: 10px; background: var(--trait); border-radius: 6px; overflow: hidden; }
 .progression div { height: 100%; background: var(--accent); }

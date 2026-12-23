@@ -73,7 +73,7 @@ L'agent ne tranche pas ces points : il les marque « à vérifier » et le réf�
 
 ## 4. Suivre une analyse pas à pas (dossier de l'école)
 
-1. **Dépôt.** Trois fichiers : `registre_inscriptions.md`, `formulaire_preinscription.html`, `politique_confidentialite.html`. Le type est deviné d'après le nom.
+1. **Dépôt.** Trois fichiers : `registre_inscriptions.md`, `formulaire_preinscription.html`, `politique_confidentialite.html`. Le type est deviné d'après le nom (mots entiers), sinon d'après le contenu ; on peut aussi le choisir au dépôt.
 2. **Ingestion.** 16 segments pour le registre, 16 pour le formulaire, 21 pour la politique. Le formulaire révèle ses champs : « Région d'origine * » est obligatoire, la case « J'accepte de recevoir la lettre d'information et les offres de nos partenaires » est **pré-cochée**.
 3. **Extraction.** Les indicateurs s'allument : `mineurs` (élèves), `prospection`, `transfert` (Google Forms, WhatsApp, Mailchimp), `sensibles` (origine régionale, religion), `consentement_base`.
 4. **Sélection.** 54 contrôles s'appliquent, 12 sont écartés avec leur raison (« Aucune décision automatisée », « Aucune interconnexion de fichiers »…).

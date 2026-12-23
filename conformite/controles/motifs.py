@@ -295,3 +295,8 @@ PERTINENCE = {
 PERTINENCE_THEMES_MIN = 2  # en dessous, et sans formulaire qui collecte des données personnelles : hors champ
 # Champ de formulaire qui collecte une donnée personnelle (cherché dans son libellé et son nom)
 CHAMP_DONNEE_PERSONNELLE = r"\bnom\b|prenom|e-?mail|courriel|telephone|\btel\b|adresse|date de naissance|\bcni\b|piece d'identite|matricule"
+
+# --- Type d'un document d'après son contenu (quand le nom du fichier ne dit rien) --------------
+# Titre de section propre à une politique de confidentialité ou à des mentions légales.
+TITRE_POLITIQUE = r"politique de (confidentialite|protection des donnees|vie privee)|confidentialite|mentions legales|donnees (personnelles|a caractere personnel)|protection des donnees|vie privee|privacy|\brgpd\b"
+POLITIQUE_THEMES_SURS = 3  # titre + 3 thèmes : politique, même si la page contient aussi quelques champs

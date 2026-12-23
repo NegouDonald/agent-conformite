@@ -16,6 +16,10 @@ TypeDocument = Literal["registre", "formulaire", "politique", "annexes"]
 VERDICTS: tuple[str, ...] = ("conforme", "ecart", "information_manquante", "non_applicable", "a_verifier_humain")
 TYPES_DOCUMENT: tuple[str, ...] = ("registre", "formulaire", "politique", "annexes")
 CODES_DOCUMENT = {"registre": "REG", "formulaire": "FOR", "politique": "POL", "annexes": "ANX"}
+LIBELLES_DOCUMENT = {
+    "registre": "fiche de registre", "formulaire": "formulaire de collecte",
+    "politique": "politique de confidentialité", "annexes": "annexe",
+}
 
 MOTIFS_REJET = {
     "faux_positif": "Faux positif",
@@ -73,6 +77,10 @@ class FicheTraitement(BaseModel):
         if isinstance(v, (list, str)):
             return len(v) > 0
         return True
+
+
+class TypeDocumentEntree(BaseModel):
+    type: Literal["registre", "formulaire", "politique", "annexes"]
 
 
 class DecisionEntree(BaseModel):

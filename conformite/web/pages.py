@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 from .. import rapport, services
 from ..config import parametres
 from ..journal import entrees, verifier_chaine
-from ..modeles import Analyse, Constat, Dossier, Utilisateur
+from ..modeles import Analyse, Constat, Document, Dossier, Utilisateur
 from ..referentiel import charger_grille, charger_loi
-from ..schemas import MOTIFS_REJET, DecisionEntree
+from ..schemas import LIBELLES_DOCUMENT, MOTIFS_REJET, DecisionEntree
 from ..score import pieces_a_fournir, verdict_effectif
 from .commun import libelles, obtenir, session_db, tous_utilisateurs, utilisateur_page
 
@@ -115,7 +115,8 @@ def page_dossier(dossier_id: int, request: Request, s: Session = Depends(session
     terminees = [a for a in d.analyses if a.statut == "terminee"]
     if len(terminees) >= 2:
         comparaison = services.comparer(terminees[-2], terminees[-1])
-    return _rendu(request, "dossier.html", s, u, dossier=d, comparaison=comparaison)
+    avertissements = {doc.id: services.avertissements_document(doc) for doc in d.documents}
+    return _rendu(request, "dossier.html", s, u, dossier=d, comparaison=comparaison, avertissements=avertissements)
 
 
 @routeur.post("/dossiers/{dossier_id}/documents")
@@ -125,7 +126,27 @@ async def deposer(dossier_id: int, fichier: UploadFile = File(...), type: str = 
         doc = services.ajouter_document(s, d, fichier.filename or "document", await fichier.read(), type or None)
     except services.ErreurMetier as e:
         return _retour(f"/dossiers/{dossier_id}", erreur=str(e))
-    return _retour(f"/dossiers/{dossier_id}", f"Document ajouté ({doc.type}, {len(doc.segments)} segments).")
+    message = f"Document ajouté ({LIBELLES_DOCUMENT[doc.type]}, {len(doc.segments)} segments)."
+    avertissements = services.avertissements_document(doc)
+    if avertissements:
+        message += " Attention : " + " ".join(avertissements)
+    return _retour(f"/dossiers/{dossier_id}", message)
+
+
+@routeur.post("/documents/{document_id}/type")
+def changer_type(
+    document_id: int, type: str = Form(...),
+    s: Session = Depends(session_db), u: Utilisateur = Depends(utilisateur_page),
+):
+    doc = obtenir(s, Document, document_id)
+    try:
+        services.changer_type_document(s, doc, type, u)
+    except services.ErreurMetier as e:
+        return _retour(f"/dossiers/{doc.dossier_id}", erreur=str(e))
+    message = f"« {doc.nom_fichier} » est maintenant classé {LIBELLES_DOCUMENT[doc.type]}."
+    if doc.dossier.analyses:
+        message += " Relancez l'analyse pour en tenir compte : les analyses déjà faites ne changent pas."
+    return _retour(f"/dossiers/{doc.dossier_id}", message)
 
 
 @routeur.post("/dossiers/{dossier_id}/analyses")
@@ -163,8 +184,14 @@ def page_analyse(
     choisis = [c for c in tous if filtres.get(filtre, filtres["tous"])(c)]
     compte = {k: sum(1 for c in tous if f(c)) for k, f in filtres.items()}
     pieces_par_constat = {c.id: docs for c, docs in pieces.constats}
+    # Avertissements des documents lus par cette analyse (déposés avant elle)
+    avertissements = [
+        (doc, avs) for doc in a.dossier.documents
+        if doc.cree_le <= a.cree_le and (avs := services.avertissements_document(doc))
+    ]
     return _rendu(request, "analyse.html", s, u, analyse=a, constats=choisis, filtre=filtre, compte=compte,
-                  a_revoir=services.constats_a_revoir(a), file=file, pieces=pieces, pieces_par_constat=pieces_par_constat)
+                  a_revoir=services.constats_a_revoir(a), file=file, pieces=pieces, pieces_par_constat=pieces_par_constat,
+                  avertissements_documents=avertissements)
 
 
 @routeur.get("/constats/{constat_id}", response_class=HTMLResponse)
@@ -173,18 +200,15 @@ def page_constat(constat_id: int, request: Request, s: Session = Depends(session
     grille, loi = charger_grille(), charger_loi()
     ctl = grille.controle(c.controle_id)
     # Contexte de l'extrait : le segment cité et ses voisins
-    voisins, document = [], None
-    if c.ancre:
-        for doc in c.analyse.dossier.documents:
-            for i, seg in enumerate(doc.segments):
-                if seg.ancre == c.ancre:
-                    document = doc
-                    voisins = doc.segments[max(0, i - 2): i + 3]
-                    break
+    voisins, document, cite = [], None, None
+    trouve = services.retrouver_segment(c.analyse.dossier, c.ancre) if c.ancre else None
+    if trouve:
+        document, i = trouve
+        voisins, cite = document.segments[max(0, i - 2): i + 3], document.segments[i]
     suivant = next((x for x in services.file_de_revue(c.analyse) if x.id != c.id), None)
     articles = [{"ref": r, "texte": loi.texte(r)} for r in c.articles]
-    return _rendu(request, "constat.html", s, u, c=c, ctl=ctl, voisins=voisins, document=document, articles=articles,
-                  suivant=suivant, motifs=MOTIFS_REJET)
+    return _rendu(request, "constat.html", s, u, c=c, ctl=ctl, voisins=voisins, document=document, cite=cite,
+                  articles=articles, suivant=suivant, motifs=MOTIFS_REJET)
 
 
 @routeur.post("/constats/{constat_id}/decision")

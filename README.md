@@ -86,6 +86,8 @@ python -m conformite lot exemples/dossiers -o lot.zip
 
 Dans l'interface : **Nouveau dossier** → déposez les fichiers d'un exemple → **Créer et analyser** → **Commencer la revue**.
 
+**Avec une page web enregistrée** (Ctrl+S, « Page web, HTML uniquement »), choisissez le type au dépôt : le titre d'une page, qui devient le nom du fichier, dit rarement s'il s'agit d'une politique ou d'un formulaire. Sans choix, le type est deviné d'après les mots entiers du nom (`politique`, `confidentialite`, `mentions`, `formulaire`, `inscription`, `registre`…), puis d'après le contenu (titre de politique et vocabulaire de la protection des données, ou champs qui collectent des données personnelles). Un avertissement s'affiche sur le dossier et sur l'analyse quand le type a été deviné d'après le contenu, quand il n'a pas été reconnu, ou quand un « formulaire » ne contient aucun champ de saisie : c'est le cas d'un formulaire affiché par JavaScript, absent du fichier enregistré. Un type faux se corrige sur la page du dossier, bouton **Changer le type**, puis en relançant l'analyse : les analyses déjà faites ne changent pas et gardent leurs citations.
+
 ---
 
 ## 3. Comment fonctionne l'agent
@@ -94,7 +96,7 @@ Une analyse traverse huit étapes. Les étapes 2 à 6 tournent sans intervention
 
 | # | Étape | Ce qui se passe | Module |
 |---|---|---|---|
-| 1 | Dépôt | Un dossier par traitement ; chaque fichier reçoit une empreinte SHA-256 | `services.py` |
+| 1 | Dépôt | Un dossier par traitement ; chaque fichier reçoit une empreinte SHA-256 et un type (registre, formulaire, politique, annexe) : choisi au dépôt, sinon deviné d'après le nom puis le contenu | `services.py` |
 | 2 | Ingestion | Conversion en texte, découpage en **segments ancrés** (ex. `POL-p1-§12`) ; pour un formulaire HTML : champs, champs obligatoires, cases pré-cochées | `ingestion/lecteurs.py` |
 | 3 | Pseudonymisation | E-mails, téléphones, CNI, noms remplacés par des jetons avant tout appel à un modèle externe | `pseudonymisation.py` |
 | 4 | Pertinence, extraction | Les documents décrivent-ils un traitement de données personnelles ? Sinon : **hors champ**, rien n'est évalué. Puis fiche consolidée (20 champs) et **indicateurs** : mineurs, transfert, profilage, données sensibles… | `extraction.py` |
@@ -156,7 +158,7 @@ agent-conformite/
 ├── data/referentiel/           loi_2024_017_articles.json, grille_controle_loi_2024_017.json
 ├── exemples/                   Dossiers fictifs, sources Markdown, verdicts attendus
 ├── scripts/generer_exemples.py Génère les exemples Word et PDF
-├── tests/                      89 tests pytest (hors ligne, sans clé API)
+├── tests/                      113 tests pytest (hors ligne, sans clé API)
 ├── docs/                       ARCHITECTURE.md, GUIDE_EQUIPE.md
 ├── Dockerfile, docker-compose.yml, .env.example, Makefile, .github/workflows/tests.yml
 ```
@@ -230,7 +232,7 @@ Chaque événement est inscrit dans un journal **en ajout seul, chaîné par emp
 h_n = SHA-256( h_{n-1} || type || analyse || horodatage || contenu )
 ```
 
-Événements journalisés : création du dossier, dépôt de chaque document (empreinte), démarrage de l'analyse (versions de la grille, des prompts, du modèle), pseudonymisation (nombre de jetons, jamais les valeurs), extraction et indicateurs, sélection des contrôles, constats proposés et garde-fous échoués, chaque appel au modèle (empreinte du prompt, réponse brute) et chaque échec d'appel (motif), le passage éventuel en mode dégradé, chaque décision humaine (avant, après, motif, auteur), validation du rapport.
+Événements journalisés : création du dossier, dépôt de chaque document (empreinte, type et son origine), changement de type d'un document, démarrage de l'analyse (versions de la grille, des prompts, du modèle), pseudonymisation (nombre de jetons, jamais les valeurs), extraction et indicateurs, sélection des contrôles, constats proposés et garde-fous échoués, chaque appel au modèle (empreinte du prompt, réponse brute) et chaque échec d'appel (motif), le passage éventuel en mode dégradé, chaque décision humaine (avant, après, motif, auteur), validation du rapport.
 
 La page **Journal** et la route `GET /api/dossiers/{id}/journal` recalculent la chaîne et signalent la première entrée altérée. Le rapport porte les empreintes des documents et l'empreinte de tête du journal.
 
@@ -253,6 +255,7 @@ Un dossier **hors champ** (aucun traitement de données personnelles décrit) n'
 | POST | `/api/dossiers` | Créer un dossier `{"nom", "organisation"}` |
 | GET | `/api/dossiers`, `/api/dossiers/{id}` | Lister, lire |
 | POST | `/api/dossiers/{id}/documents` | Déposer un document (`fichier`, `type` facultatif) |
+| POST | `/api/documents/{id}/type` | Corriger le type d'un document déposé `{"type"}` (en-tête `X-Utilisateur`) ; relancer ensuite l'analyse |
 | POST | `/api/dossiers/{id}/analyses` | Lancer une analyse (asynchrone, 202) ; `?forcer=true` audite un dossier jugé hors champ |
 | POST | `/api/lots` | Déposer une archive ZIP de plusieurs dossiers |
 | GET | `/api/analyses/{id}` | Statut, progression, score, fiche et indicateurs |
@@ -302,7 +305,7 @@ Options : `pip install weasyprint` pour l'export PDF (Pango requis ; déjà dans
 ## 12. Tests et évaluation de la qualité
 
 ```bash
-python -m pytest              # 89 tests, environ 30 secondes, sans clé API
+python -m pytest              # 113 tests, environ 40 secondes, sans clé API
 python -m conformite evaluer  # indicateurs de qualité sur les dossiers annotés
 ```
 
@@ -359,6 +362,7 @@ Prochaines étapes : mesurer le mode LLM sur tous les dossiers d'exemple, consti
 |---|---|
 | Détecter une nouvelle formulation | Ajouter un motif dans `conformite/controles/motifs.py` (texte sans accents, en minuscules) |
 | Ajuster le contrôle « hors champ » | `PERTINENCE`, `PERTINENCE_THEMES_MIN` et `CHAMP_DONNEE_PERSONNELLE` dans `motifs.py` |
+| Ajuster le type deviné au dépôt | `MOTS_TYPE` dans `ingestion/lecteurs.py` (nom du fichier) ; `TITRE_POLITIQUE` et `POLITIQUE_THEMES_SURS` dans `motifs.py` (contenu) |
 | Corriger le comportement d'un contrôle | Sa fonction `@controle("ID")` dans `conformite/controles/regles.py` |
 | Ajouter un contrôle | La grille JSON, sa fonction dans `regles.py`, sa condition éventuelle dans `selection.py` ; les tests vérifient que rien ne manque |
 | Ajouter un dossier de test | Un répertoire dans `exemples/dossiers/` et ses verdicts dans `exemples/attendus.json` |

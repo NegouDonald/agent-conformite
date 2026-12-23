@@ -31,6 +31,16 @@
 <div class="message avert">Analyse forcée : les documents ne semblaient pas décrire un traitement de données personnelles.
   Attendez-vous à de nombreuses « informations manquantes ».</div>
 {% endif %}
+{% if avertissements_documents %}
+<div class="message avert"><strong>Documents à vérifier.</strong> Ces avertissements peuvent fausser l'analyse :
+  <ul>
+  {% for doc, avs in avertissements_documents %}
+    <li><strong>{{ doc.nom_fichier }}</strong> (classé {{ LIBELLES_DOCUMENT[doc.type] }}) : {{ avs|join(' ') }}</li>
+  {% endfor %}
+  </ul>
+  Le type d'un document se corrige sur la <a href="/dossiers/{{ analyse.dossier_id }}">page du dossier</a>.
+</div>
+{% endif %}
 {% if analyse.replis_regles %}
 <div class="message avert">Mode dégradé : {{ analyse.replis_regles }} contrôle(s) évalué(s) par les règles au lieu du modèle
   (modèle indisponible ou réponse inexploitable). Le motif est dans le <a href="/dossiers/{{ analyse.dossier_id }}/journal">journal</a>.</div>

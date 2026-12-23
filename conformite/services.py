@@ -18,14 +18,15 @@ from sqlalchemy.orm import Session
 
 from . import executeur
 from .config import parametres
-from .ingestion import deviner_type, lire_document
+from .extraction import deviner_type_contenu
+from .ingestion import lire_document, type_d_apres_nom
 from .journal import journaliser, tete
 from .llm import creer_fournisseur
 from .llm.prompts import VERSION_PROMPTS
 from .modeles import Analyse, Constat, Decision, Document, Dossier, Segment, Utilisateur
 from .pipeline import executer_analyse
 from .referentiel import charger_grille
-from .schemas import CODES_DOCUMENT, MOTIFS_REJET, TYPES_DOCUMENT, DecisionEntree
+from .schemas import CODES_DOCUMENT, LIBELLES_DOCUMENT, MOTIFS_REJET, TYPES_DOCUMENT, DecisionEntree
 from .score import pieces_a_fournir, score_analyse, verdict_effectif
 
 TAILLE_MAX_FICHIER = 20 * 1024 * 1024
@@ -57,11 +58,105 @@ def _nom_sur(nom: str) -> str:
     return re.sub(r"[^\w.\- ]", "_", nom)[:120] or "document"
 
 
+def _choisir_type(nom_fichier: str, choisi: str | None, segments: list[tuple], champs: list[dict]) -> tuple[str, str]:
+    """Type du document et son origine : choisi par l'utilisateur, d'après le nom, d'après le contenu, ou par défaut."""
+    if choisi:
+        return choisi, "choisi"
+    par_nom = type_d_apres_nom(nom_fichier)
+    if par_nom:
+        return par_nom, "nom"
+    par_contenu = deviner_type_contenu([(genre, texte) for _, genre, texte in segments], champs)
+    if par_contenu:
+        return par_contenu, "contenu"
+    return "annexes", "defaut"
+
+
+def avertissements_document(doc: Document) -> list[str]:
+    """Avertissements de lecture, et ceux qui portent sur le type du document.
+
+    Calculés à l'affichage, pour valoir aussi pour les documents déposés avant leur ajout.
+    """
+    meta = doc.meta or {}
+    avertissements = list(meta.get("avertissements", []))
+    origine, champs = meta.get("type_origine"), meta.get("champs", [])
+    if origine == "contenu":
+        avertissements.append(
+            f"Type deviné d'après le contenu : {LIBELLES_DOCUMENT[doc.type]}. S'il est faux, changez-le sur la page "
+            "du dossier (« Changer le type »), puis relancez l'analyse."
+        )
+    elif origine == "defaut":
+        avertissements.append(
+            "Type non reconnu, ni d'après le nom du fichier ni d'après son contenu : classé en annexe. Si c'est "
+            "un registre, un formulaire ou une politique, changez son type sur la page du dossier (« Changer le "
+            "type »), puis relancez l'analyse."
+        )
+    if doc.type == "formulaire" and not champs:
+        message = (
+            "Aucun champ de saisie trouvé dans ce formulaire : les contrôles qui portent sur les champs (données "
+            "demandées, champs obligatoires, cases pré-cochées) ne pourront pas être faits."
+        )
+        if doc.nom_fichier.lower().endswith((".html", ".htm")):
+            message += " Si le formulaire est affiché par JavaScript, il manque au fichier enregistré."
+        if deviner_type_contenu([(sg.genre, sg.texte) for sg in doc.segments], champs) == "politique":
+            message += (
+                " Ce document ressemble plutôt à une politique de confidentialité : changez son type sur la page "
+                "du dossier (« Changer le type »), puis relancez l'analyse."
+            )
+        avertissements.append(message)
+    return avertissements
+
+
+def _code_document(doc: Document) -> str | None:
+    """Préfixe des ancres du document (POL, FOR2…)."""
+    meta = doc.meta or {}
+    if meta.get("code"):
+        return meta["code"]
+    return doc.segments[0].ancre.split("-", 1)[0] if doc.segments else None
+
+
+def _code_libre(dossier: Dossier, type_document: str, sauf: Document | None = None) -> str:
+    """Premier code libre pour ce type dans le dossier : POL, puis POL2, POL3…
+
+    Un code qu'un autre document a porté avant un changement de type reste pris : les constats
+    des analyses déjà faites le citent, et doivent continuer à désigner ce document-là.
+    """
+    pris: set[str] = set()
+    for d in dossier.documents:
+        if d is sauf:
+            continue
+        pris.update((d.meta or {}).get("codes_precedents", []))
+        code = _code_document(d)
+        if code:
+            pris.add(code)
+    base, n = CODES_DOCUMENT[type_document], 1
+    while (base if n == 1 else f"{base}{n}") in pris:
+        n += 1
+    return base if n == 1 else f"{base}{n}"
+
+
+def retrouver_segment(dossier: Dossier, ancre: str) -> tuple[Document, int] | None:
+    """Document et position du segment désigné par une ancre, y compris une ancre d'avant un
+    changement de type (les constats des analyses déjà faites gardent l'ancre d'origine)."""
+    for doc in dossier.documents:
+        for i, seg in enumerate(doc.segments):
+            if seg.ancre == ancre:
+                return doc, i
+    code, _, reste = ancre.partition("-")
+    position = re.fullmatch(r"p(\d+)-§(\d+)", reste)
+    if position:
+        page, ordre = int(position[1]), int(position[2])
+        for doc in dossier.documents:
+            if code in (doc.meta or {}).get("codes_precedents", []):
+                for i, seg in enumerate(doc.segments):
+                    if seg.page == page and seg.ordre == ordre:
+                        return doc, i
+    return None
+
+
 def ajouter_document(s: Session, dossier: Dossier, nom_fichier: str, contenu: bytes, type_document: str | None = None) -> Document:
     if len(contenu) > TAILLE_MAX_FICHIER:
         raise ErreurMetier(f"Fichier trop volumineux (max {TAILLE_MAX_FICHIER // 1024 // 1024} Mo).")
-    type_document = type_document or deviner_type(nom_fichier)
-    if type_document not in TYPES_DOCUMENT:
+    if type_document and type_document not in TYPES_DOCUMENT:
         raise ErreurMetier(f"Type de document inconnu : {type_document}.")
     sha = hashlib.sha256(contenu).hexdigest()
 
@@ -78,6 +173,7 @@ def ajouter_document(s: Session, dossier: Dossier, nom_fichier: str, contenu: by
             raise ErreurMetier(str(e)) from e
         segments = [(sb.page, sb.genre, sb.texte) for sb in lecture.segments]
         meta = lecture.meta()
+    type_document, meta["type_origine"] = _choisir_type(nom_fichier, type_document, segments, meta.get("champs", []))
 
     nom = _nom_sur(nom_fichier)
     repertoire = parametres().dossier_fichiers / str(dossier.id)
@@ -85,8 +181,9 @@ def ajouter_document(s: Session, dossier: Dossier, nom_fichier: str, contenu: by
     chemin = repertoire / f"{sha[:12]}_{nom}"
     chemin.write_bytes(contenu)
 
-    meme_type = sum(1 for d in dossier.documents if d.type == type_document)
-    code = CODES_DOCUMENT[type_document] + (str(meme_type + 1) if meme_type else "")
+    code = _code_libre(dossier, type_document)
+    meta["code"] = code
+    meta.pop("codes_precedents", None)  # relu depuis le cache : l'historique de l'autre document ne vaut pas ici
     doc = Document(dossier_id=dossier.id, type=type_document, nom_fichier=nom, chemin=str(chemin), sha256=sha, taille=len(contenu), meta=meta)
     for i, (page, genre, texte) in enumerate(segments, start=1):
         doc.segments.append(Segment(ancre=f"{code}-p{page}-§{i}", page=page, ordre=i, genre=genre, texte=texte))
@@ -94,8 +191,37 @@ def ajouter_document(s: Session, dossier: Dossier, nom_fichier: str, contenu: by
     s.commit()
     s.refresh(dossier)
     journaliser(s, dossier.id, "document_depose", {
-        "nom": nom, "type": type_document, "sha256": sha, "taille": len(contenu),
-        "segments": len(segments), "avertissements": meta.get("avertissements", []),
+        "nom": nom, "type": type_document, "type_origine": meta["type_origine"], "sha256": sha, "taille": len(contenu),
+        "segments": len(segments), "avertissements": avertissements_document(doc),
+    })
+    return doc
+
+
+def changer_type_document(s: Session, doc: Document, nouveau_type: str, utilisateur: Utilisateur) -> Document:
+    """Corrige le type d'un document déposé. Ses ancres changent de préfixe (FOR-p1-§8 devient
+    POL-p1-§8) ; l'ancien préfixe est gardé dans `codes_precedents` pour que les constats des
+    analyses déjà faites, qui ne changent pas, retrouvent leur passage. Il faut relancer
+    l'analyse pour tenir compte du nouveau type."""
+    if nouveau_type not in TYPES_DOCUMENT:
+        raise ErreurMetier(f"Type de document inconnu : {nouveau_type}.")
+    if nouveau_type == doc.type:
+        raise ErreurMetier(f"Le document est déjà classé {LIBELLES_DOCUMENT[doc.type]}.")
+    dossier = doc.dossier
+    if any(a.statut in ("en_attente", "en_cours") for a in dossier.analyses):
+        raise ErreurMetier("Une analyse de ce dossier est en cours : attendez qu'elle se termine pour changer le type d'un document.")
+    ancien_type, ancien_code = doc.type, _code_document(doc)
+    code = _code_libre(dossier, nouveau_type, sauf=doc)
+    for seg in doc.segments:
+        seg.ancre = f"{code}-p{seg.page}-§{seg.ordre}"
+    meta = dict(doc.meta or {})
+    precedents = [c for c in [*meta.get("codes_precedents", []), ancien_code] if c and c != code]
+    meta.update(code=code, codes_precedents=list(dict.fromkeys(precedents)), type_origine="choisi")
+    doc.meta, doc.type = meta, nouveau_type
+    s.commit()
+    journaliser(s, dossier.id, "document_type_modifie", {
+        "document": doc.id, "nom": doc.nom_fichier, "avant": ancien_type, "apres": nouveau_type,
+        "code_avant": ancien_code, "code_apres": code,
+        "utilisateur": {"id": utilisateur.id, "nom": utilisateur.nom, "role": utilisateur.role},
     })
     return doc
 

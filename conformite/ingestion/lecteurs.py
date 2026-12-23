@@ -12,6 +12,8 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from ..texte import normaliser
+
 TAILLE_MAX_SEGMENT = 1200
 
 
@@ -42,16 +44,28 @@ class LectureDocument:
         return {"champs": [asdict(c) for c in self.champs], "avertissements": self.avertissements}
 
 
+# Mots du nom de fichier qui désignent un type, cherchés en mots entiers : « form » ne doit pas
+# reconnaître « formation », « information » ni « plateforme ». Le premier type trouvé l'emporte.
+MOTS_TYPE = (
+    ("registre", r"\b(registres?|fiches?)\b"),
+    ("formulaire", r"\b(formulaires?|forms?|inscriptions?)\b"),
+    ("politique", r"\b(politiques?|confidentialite|privacy|mentions?|rgpd|vie privee|donnees personnelles)\b"),
+    ("annexes", r"\b(annexes?|contrats?|conventions?|avenants?|autorisations?|aipd|dpa|cgu|cgv)\b"),
+)
+
+
+def type_d_apres_nom(nom_fichier: str) -> str | None:
+    """Type désigné par un mot du nom du fichier, ou None si le nom ne dit rien."""
+    mots = re.sub(r"[^a-z0-9]+", " ", normaliser(Path(nom_fichier).stem))
+    for type_document, motif in MOTS_TYPE:
+        if re.search(motif, mots):
+            return type_document
+    return None
+
+
 def deviner_type(nom_fichier: str) -> str:
-    """Type de document deviné à partir du nom du fichier."""
-    n = nom_fichier.lower()
-    if "registre" in n or "fiche" in n:
-        return "registre"
-    if "formulaire" in n or "form" in n or "inscription" in n:
-        return "formulaire"
-    if "politique" in n or "confidentialite" in n or "privacy" in n or "mention" in n:
-        return "politique"
-    return "annexes"
+    """Type de document deviné à partir du nom du fichier (annexe si le nom ne dit rien)."""
+    return type_d_apres_nom(nom_fichier) or "annexes"
 
 
 def _decouper(texte: str) -> list[str]:
